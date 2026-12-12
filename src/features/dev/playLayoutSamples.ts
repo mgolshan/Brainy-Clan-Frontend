@@ -1,4 +1,10 @@
-import type { MultipleChoicePayload, SessionItem, WisdomCardPayload } from '@/api/types';
+import type {
+  MultipleChoicePayload,
+  SessionItem,
+  SpotDifferencePayload,
+  SudokuPayload,
+  WisdomCardPayload,
+} from '@/api/types';
 import { BRAIN_GAME_SAMPLES } from '@/features/dev/brainGameSamples';
 import { CHALLENGE_SAMPLES } from '@/features/dev/challengeSamples';
 
@@ -152,6 +158,75 @@ const TEXT_SAMPLES: PlayLayoutSample[] = [
   },
 ];
 
+/** Board sizes the galleries don't cover (the play screen fit is checked per size). */
+const BOARD_SAMPLES: PlayLayoutSample[] = [
+  {
+    key: 'sudoku-6',
+    item: {
+      id: -108,
+      position: 108,
+      type: 'sudoku',
+      is_redemption: false,
+      answered: false,
+      points: 5,
+      payload: {
+        size: 6,
+        box: [2, 3],
+        grid: [
+          [1, 0, 3, 0, 5, 0],
+          [0, 5, 0, 1, 0, 3],
+          [2, 0, 0, 5, 6, 0],
+          [0, 6, 4, 0, 0, 1],
+          [3, 0, 2, 0, 4, 0],
+          [0, 4, 0, 3, 0, 2],
+        ],
+      },
+    } as SessionItem<SudokuPayload>,
+  },
+  {
+    // Spot the difference at the hardest level: 7 changes, 14 objects, small props (the
+    // smallest hit circle decides between both pictures and one at a time).
+    key: 'spot-7-changes',
+    item: {
+      id: -121,
+      position: 121,
+      type: 'spot_difference',
+      is_redemption: false,
+      answered: false,
+      points: 5,
+      payload: {
+        aspect: 1.25,
+        objects: [
+          { id: 'o1', kind: 'sun', x: 0.12, y: 0.12, size: 0.13, color: 'yellow', flip: false },
+          { id: 'o2', kind: 'cloud', x: 0.42, y: 0.1, size: 0.16, color: 'white', flip: false },
+          { id: 'o3', kind: 'cloud', x: 0.7, y: 0.14, size: 0.12, color: 'white', flip: true },
+          { id: 'o4', kind: 'kite', x: 0.9, y: 0.12, size: 0.1, color: 'purple', flip: false },
+          { id: 'o5', kind: 'bird', x: 0.28, y: 0.26, size: 0.08, color: 'red', flip: false },
+          { id: 'o6', kind: 'tree', x: 0.12, y: 0.44, size: 0.2, color: 'green', flip: false },
+          { id: 'o7', kind: 'house', x: 0.84, y: 0.42, size: 0.2, color: 'blue', flip: false },
+          { id: 'o8', kind: 'star', x: 0.56, y: 0.28, size: 0.07, color: 'yellow', flip: false },
+          { id: 'o9', kind: 'fox', x: 0.36, y: 0.58, size: 0.14, color: 'orange', flip: false },
+          { id: 'o10', kind: 'owl', x: 0.58, y: 0.6, size: 0.13, color: 'pink', flip: false },
+          { id: 'o11', kind: 'flower', x: 0.08, y: 0.7, size: 0.08, color: 'pink', flip: false },
+          { id: 'o12', kind: 'ball', x: 0.78, y: 0.68, size: 0.07, color: 'red', flip: false },
+          { id: 'o13', kind: 'rock', x: 0.22, y: 0.72, size: 0.08, color: 'brown', flip: false },
+          { id: 'o14', kind: 'fish', x: 0.92, y: 0.72, size: 0.07, color: 'blue', flip: false },
+        ],
+        changes: [
+          { id: 'd1', object_id: 'o4', change: 'color', value: 'green' },
+          { id: 'd2', object_id: 'o5', change: 'flip', value: true },
+          { id: 'd3', object_id: 'o8', change: 'missing', value: null },
+          { id: 'd4', object_id: 'o12', change: 'size', value: 0.1 },
+          { id: 'd5', object_id: 'o10', change: 'color', value: 'blue' },
+          { id: 'd6', object_id: 'o14', change: 'color', value: 'orange' },
+          { id: 'd7', object_id: 'o11', change: 'missing', value: null },
+        ],
+        max_misses: 5,
+      },
+    } as SessionItem<SpotDifferencePayload>,
+  },
+];
+
 function slug(label: string): string {
   return label
     .toLowerCase()
@@ -166,4 +241,5 @@ export const PLAY_LAYOUT_SAMPLES: PlayLayoutSample[] = [
     item,
   })),
   ...BRAIN_GAME_SAMPLES.map((s) => ({ key: slug(s.label), item: s.item })),
+  ...BOARD_SAMPLES,
 ];

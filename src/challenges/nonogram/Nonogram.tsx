@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -12,7 +11,20 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import type { NonogramPayload, NonogramResponse } from '@/api/types';
+import {
+  BoardGameLayout,
+  BoardHeader,
+  BoardViewport,
+  HowToPlay,
+  NO_SCROLL,
+  PinnedActionBar,
+  fitBoard,
+  useBoardFrame,
+  type BoardFit,
+} from '@/challenges/board';
 import { draftKey, useChallengeDraft } from '@/challenges/drafts';
+import { MIN_TOUCH } from '@/challenges/fit';
+import { PadKey } from '@/challenges/PadKey';
 import {
   EMPTY,
   FILLED,
@@ -27,9 +39,8 @@ import {
 } from '@/challenges/nonogram/logic';
 import type { ChallengeComponentProps } from '@/challenges/registry';
 import { useCellFont } from '@/challenges/useCellFont';
-import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { useScreenReaderEnabled } from '@/challenges/useScreenReader';
-import { Button, Celebration, Chip, Text, fitCellToHeight, useTheme, withAlpha } from '@/ui';
+import { Button, Celebration, Text, fitCellToHeight, useTheme, withAlpha } from '@/ui';
 
 interface Draft {
   cells: number[];
@@ -89,7 +100,8 @@ export function Nonogram({
     isDraft,
   );
   const [mode, setMode] = useState<Mode>('fill');
-  const [width, onLayout] = useMeasuredWidth();
+  const frame = useBoardFrame();
+  const width = frame.width;
   const win = useWindowDimensions();
   const screenReader = useScreenReaderEnabled();
   const cellFont = useCellFont();
@@ -128,7 +140,8 @@ export function Nonogram({
   const byWidth = width
     ? Math.floor(Math.min((width - rowClueWidth - OUTER * 2) / cols, theme.touchTarget * 1.2))
     : 0;
-  const cell = width
+  // Unmeasured height (dev galleries): the old landscape fit.
+  const landscapeCell = width
     ? Math.max(
         MIN_CELL,
         fitCellToHeight({
@@ -141,8 +154,24 @@ export function Nonogram({
         }),
       )
     : 0;
+  // Measured: the board takes the height left by the header, status line and action bar; cells
+  // never go below MIN_CELL (then the board scrolls inside its viewport / sideways).
+  const fit: BoardFit = fitBoard({
+    available: frame.available,
+    width,
+    cols,
+    rows,
+    extraWidth: rowClueWidth + OUTER * 2,
+    extraHeight: colClueHeight + OUTER * 2,
+    reserved: frame.reserved,
+    minCell: MIN_CELL,
+    maxCell: theme.touchTarget * 1.2,
+  });
+  const measured = frame.available > 0;
+  const cell = width ? (measured ? fit.cell : landscapeCell) : 0;
   const boardWidth = rowClueWidth + cell * cols + OUTER * 2;
   const scrolls = width > 0 && boardWidth > width;
+  const viewportFit: BoardFit = measured ? fit : { ...NO_SCROLL, scrollX: scrolls };
 
   // --- input
   const setCells = useCallback(
@@ -411,89 +440,108 @@ export function Nonogram({
       </View>
     ) : null;
 
+  const playing = !result && width > 0;
+  const toolKey = Math.max(MIN_TOUCH, Math.min(theme.touchTarget, 52));
+
   return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        <Text variant="title" accessibilityRole="header">
-          {t('challenge.nonogram.title', { rows, cols })}
-        </Text>
-        {!result ? (
-          <Text variant="caption" tone="muted">
-            {t('challenge.nonogram.rules')}
-          </Text>
-        ) : null}
-      </View>
-
-      {result ? (
-        <View style={[styles.reveal, { gap: theme.spacing.sm }]}>
-          {result.isCorrect ? <Celebration size={72} /> : null}
-          <View style={styles.flex}>
-            <Text variant="heading" accessibilityLiveRegion="polite">
-              {title
-                ? t('challenge.nonogram.pictureTitle', { title })
-                : result.isCorrect
-                  ? t('challenge.nonogram.solved')
-                  : t('challenge.nonogram.solutionHint')}
-            </Text>
-            {!result.isCorrect && title ? (
-              <Text variant="caption" tone="muted">
-                {t('challenge.nonogram.solutionHint')}
-              </Text>
-            ) : null}
-          </View>
+    <BoardGameLayout
+      frame={frame}
+      pinned={!result}
+      header={
+        <View style={{ gap: theme.spacing.sm }}>
+          <BoardHeader
+            title={t('challenge.nonogram.title', { rows, cols })}
+            // Small phones: the (long) rules move into the How-to-play sheet.
+            caption={result || frame.compact ? null : t('challenge.nonogram.rules')}
+            right={
+              frame.compact ? (
+                <HowToPlay
+                  game="nonogram"
+                  hidden={!!result}
+                  steps={[
+                    { icon: 'grid-outline', text: t('challenge.nonogram.how1') },
+                    { icon: 'hand-left-outline', text: t('challenge.nonogram.how2') },
+                    { icon: 'brush-outline', text: t('challenge.nonogram.how3') },
+                  ]}
+                />
+              ) : null
+            }
+          />
+          {result ? (
+            <View style={[styles.reveal, { gap: theme.spacing.sm }]}>
+              {result.isCorrect ? <Celebration size={72} /> : null}
+              <View style={styles.flex}>
+                <Text variant="heading" accessibilityLiveRegion="polite">
+                  {title
+                    ? t('challenge.nonogram.pictureTitle', { title })
+                    : result.isCorrect
+                      ? t('challenge.nonogram.solved')
+                      : t('challenge.nonogram.solutionHint')}
+                </Text>
+                {!result.isCorrect && title ? (
+                  <Text variant="caption" tone="muted">
+                    {t('challenge.nonogram.solutionHint')}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
         </View>
-      ) : null}
-
-      {scrolls ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator
-          accessibilityHint={t('challenge.nonogram.scrollHint')}>
-          {board}
-        </ScrollView>
-      ) : (
-        <View style={styles.center}>{board}</View>
-      )}
-
-      {!result && width > 0 ? (
-        <>
-          <View style={[styles.wrap, styles.centerRow, { gap: theme.spacing.sm }]}>
-            <Chip
-              label={t('challenge.nonogram.modeFill')}
+      }
+      board={
+        <View
+          accessibilityHint={viewportFit.scrollX ? t('challenge.nonogram.scrollHint') : undefined}>
+          <BoardViewport fit={viewportFit}>{board}</BoardViewport>
+        </View>
+      }
+      status={
+        playing && status ? (
+          <Text variant="caption" tone="muted" align="center" accessibilityLiveRegion="polite">
+            {status}
+          </Text>
+        ) : null
+      }
+      actions={
+        playing ? (
+          <PinnedActionBar>
+            <PadKey
               icon="square"
-              selected={mode === 'fill'}
+              width={toolKey}
+              height={toolKey}
+              tone={mode === 'fill' ? 'active' : 'default'}
+              accessibilityLabel={t('challenge.nonogram.modeFill')}
               onPress={() => setMode('fill')}
             />
-            <Chip
-              label={t('challenge.nonogram.modeMark')}
+            <PadKey
               icon="close"
-              selected={mode === 'mark'}
+              width={toolKey}
+              height={toolKey}
+              tone={mode === 'mark' ? 'active' : 'default'}
+              accessibilityLabel={t('challenge.nonogram.modeMark')}
               onPress={() => setMode('mark')}
             />
-            <Chip
-              label={t('challenge.nonogram.clear')}
+            <PadKey
               icon="refresh"
+              width={toolKey}
+              height={toolKey}
+              accessibilityLabel={t('challenge.nonogram.clear')}
               onPress={() => {
                 if (!locked) setDraft(initial);
               }}
             />
-          </View>
-          {status ? (
-            <Text variant="caption" tone="muted" align="center" accessibilityLiveRegion="polite">
-              {status}
-            </Text>
-          ) : null}
-          <Button
-            title={t('challenge.check')}
-            icon="checkmark-circle-outline"
-            size="lg"
-            disabled={locked || filledCount === 0}
-            loading={!!pending && !result}
-            onPress={submit}
-          />
-        </>
-      ) : null}
-    </View>
+            <Button
+              title={t('challenge.check')}
+              icon="checkmark-circle-outline"
+              size={frame.compact ? 'md' : 'lg'}
+              disabled={locked || filledCount === 0}
+              loading={!!pending && !result}
+              onPress={submit}
+              style={styles.flex}
+            />
+          </PinnedActionBar>
+        ) : null
+      }
+    />
   );
 }
 
@@ -590,9 +638,6 @@ const styles = StyleSheet.create({
   doneClue: { opacity: 0.6 },
   cell: { alignItems: 'center', justifyContent: 'center' },
   filled: { position: 'absolute' },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  centerRow: { justifyContent: 'center' },
-  center: { alignItems: 'center' },
   reveal: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1, gap: 4 },
 });

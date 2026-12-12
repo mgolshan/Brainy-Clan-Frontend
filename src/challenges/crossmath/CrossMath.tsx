@@ -21,16 +21,28 @@ import {
   type CrossMathDraft,
   type EquationState,
 } from '@/challenges/crossmath/logic';
+import {
+  BoardGameLayout,
+  BoardHeader,
+  BoardViewport,
+  CollapsiblePad,
+  HowToPlay,
+  MIN_TAP_CELL,
+  NO_SCROLL,
+  PinnedActionBar,
+  fitBoard,
+  padHeight,
+  useBoardFrame,
+} from '@/challenges/board';
 import { draftKey, useChallengeDraft } from '@/challenges/drafts';
-import { HowToPlay } from '@/challenges/HowToPlay';
+import { MIN_TOUCH } from '@/challenges/fit';
+import { PadKey } from '@/challenges/PadKey';
 import type { ChallengeComponentProps } from '@/challenges/registry';
 import { useCellFont } from '@/challenges/useCellFont';
-import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { CHALLENGE_ROOT_ID } from '@/challenges/useWebKeys';
 import {
   Button,
   Celebration,
-  Chip,
   PressableScale,
   Text,
   fitCellToHeight,
@@ -88,7 +100,8 @@ export function CrossMath({
   );
   const [tile, setTile] = useState<number | null>(null);
   const [slot, setSlot] = useState<number | null>(null);
-  const [width, onLayout] = useMeasuredWidth();
+  const frame = useBoardFrame();
+  const width = frame.width;
   const win = useWindowDimensions();
   const cellFont = useCellFont();
 
@@ -198,14 +211,44 @@ export function CrossMath({
     onSubmit({ fills: toFills(payload, placed) });
   };
 
-  // --- layout: number tracks 1, operator tracks OP_RATIO; fitted to the height in landscape.
+  // --- layout: number tracks 1, operator tracks OP_RATIO. Measured height (play screen): the
+  // board, tile bank and pinned Check fit it (the bank folds to one slim row first, number
+  // squares never below the 36 pt tap floor). Unmeasured (dev galleries): fitted to the window
+  // height in landscape, as before.
+  const colUnits = Math.ceil(cols / 2) + Math.floor(cols / 2) * OP_RATIO;
+  const rowUnits = Math.ceil(rows / 2) + Math.floor(rows / 2) * OP_RATIO;
   const byWidth = width
     ? Math.floor(
         Math.min(unitFor(cols, width - GAP * (cols - 1), OP_RATIO), theme.touchTarget * 1.6),
       )
     : 0;
-  const rowUnits = Math.ceil(rows / 2) + Math.floor(rows / 2) * OP_RATIO;
-  const unit = width
+  const bankGap = theme.spacing.xs;
+  const fullTile = Math.max(theme.touchTarget, Math.min(byWidth, theme.touchTarget * 1.3));
+  const compactTile = Math.max(MIN_TOUCH, Math.round(theme.touchTarget * 0.8));
+  const tilesPerRow = (size: number) =>
+    Math.max(1, Math.floor((width + bankGap) / (size + bankGap)));
+  const bankRows = (size: number) => Math.ceil(bank.length / tilesPerRow(size));
+  // Full bank: caption line + tile rows; compact: tile rows only (smaller tiles).
+  const captionLine = Math.round(theme.type.caption.lineHeight) + theme.spacing.xs;
+  const fit = fitBoard({
+    available: frame.available,
+    width,
+    cols: colUnits,
+    rows: rowUnits,
+    extraWidth: GAP * (cols - 1),
+    extraHeight: GAP * (rows - 1),
+    reserved: frame.reserved,
+    pad: result
+      ? undefined
+      : {
+          full: captionLine + padHeight(bankRows(fullTile), fullTile, bankGap),
+          compact: padHeight(bankRows(compactTile), compactTile, bankGap),
+        },
+    minCell: MIN_TAP_CELL,
+    maxCell: theme.touchTarget * 1.6,
+  });
+  const measured = frame.available > 0;
+  const landscapeUnit = width
     ? fitCellToHeight({
         cell: byWidth,
         count: rowUnits + 2,
@@ -215,12 +258,14 @@ export function CrossMath({
         minCell: 34,
       })
     : 0;
+  const unit = width ? (measured ? fit.cell : landscapeUnit) : 0;
+  const compactBank = measured && fit.padMode === 'compact';
   const colSizes = trackSizes(cols, unit, OP_RATIO);
   const rowSizes = trackSizes(rows, unit, OP_RATIO);
   const numberFont = (value: number | null) =>
     cellFont(unit, value !== null && value >= 100 ? 0.36 : 0.46, 0.6);
   const opFont = cellFont(unit, 0.42, 0.56);
-  const tileSize = unit ? Math.max(theme.touchTarget, Math.min(unit, theme.touchTarget * 1.3)) : 0;
+  const tileSize = unit ? (compactBank ? compactTile : fullTile) : 0;
 
   const radius = theme.key === 'classic' ? theme.radius.sm : theme.radius.md;
   const chunky = theme.surface === 'chunky';
@@ -328,119 +373,141 @@ export function CrossMath({
     ? null
     : t('challenge.crossmath.progress', { done: trueCount, total: equations.length });
 
+  const playing = !result && width > 0;
+  const toolKey = Math.max(MIN_TOUCH, Math.min(theme.touchTarget, 52));
+
+  const tiles = (
+    <View style={[styles.bank, { gap: bankGap }]}>
+      {bank.map((value, k) => {
+        const isUsed = used.has(k);
+        const selected = tile === k;
+        return (
+          <PressableScale
+            key={k}
+            haptic
+            disabled={locked || isUsed}
+            onPress={() => choose(k, 'tile')}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isUsed
+                ? t('challenge.crossmath.tileUsed', { value })
+                : t('challenge.crossmath.tile', { value })
+            }
+            accessibilityState={{ selected, disabled: locked || isUsed }}
+            style={[
+              styles.center,
+              {
+                width: tileSize,
+                height: tileSize,
+                borderRadius: radius,
+                backgroundColor: isUsed ? 'transparent' : selected ? c.secondary : filledBg,
+                borderWidth: isUsed ? 1.5 : selected ? 3 : chunky ? 2 : 1,
+                borderBottomWidth: isUsed ? 1.5 : chunky && !selected ? 5 : selected ? 3 : 1,
+                borderStyle: isUsed ? 'dashed' : 'solid',
+                borderColor: isUsed ? c.border : selected ? c.text : c.primaryPressed,
+                transform: selected && !theme.reducedMotion ? [{ translateY: -4 }] : undefined,
+              },
+            ]}>
+            {!isUsed ? (
+              <Text
+                weight="bold"
+                color={selected ? c.onSecondary : filledFg}
+                maxFontSizeMultiplier={1}
+                style={{
+                  fontSize: cellFont(tileSize, value >= 100 ? 0.34 : 0.44, 0.56),
+                  lineHeight: Math.round(cellFont(tileSize, 0.44, 0.56) * 1.2),
+                }}>
+                {value}
+              </Text>
+            ) : null}
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+
   return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout} nativeID={CHALLENGE_ROOT_ID}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        <Text variant="title" accessibilityRole="header">
-          {t('challenge.crossmath.title')}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {result
-            ? result.isCorrect
-              ? t('challenge.crossmath.solved')
-              : t('challenge.crossmath.solutionHint')
-            : t('challenge.crossmath.rules')}
-        </Text>
-      </View>
-
-      <HowToPlay
-        game="cross_math"
-        hidden={!!result}
-        steps={[
-          { icon: 'hand-left-outline', text: t('challenge.crossmath.how1') },
-          { icon: 'grid-outline', text: t('challenge.crossmath.how2') },
-          { icon: 'checkmark-circle-outline', text: t('challenge.crossmath.how3') },
-        ]}
-      />
-
-      {result?.isCorrect ? (
-        <View style={styles.centerRow}>
-          <Celebration size={72} />
-        </View>
-      ) : null}
-
-      {unit > 0 ? (
-        <View style={[styles.board, { gap: GAP }]}>
-          {cells.map((row, r) => (
-            <View key={r} style={[styles.row, { gap: GAP }]}>
-              {row.map((value, col) => renderCell(value, r, col))}
+    <BoardGameLayout
+      frame={frame}
+      nativeID={CHALLENGE_ROOT_ID}
+      pinned={!result}
+      header={
+        <View style={{ gap: theme.spacing.sm }}>
+          <BoardHeader
+            title={t('challenge.crossmath.title')}
+            caption={
+              result
+                ? result.isCorrect
+                  ? t('challenge.crossmath.solved')
+                  : t('challenge.crossmath.solutionHint')
+                : // Small phones: the rules are in the How-to-play sheet (the chip).
+                  frame.compact
+                  ? null
+                  : t('challenge.crossmath.rules')
+            }
+            right={
+              <HowToPlay
+                game="cross_math"
+                hidden={!!result}
+                steps={[
+                  { icon: 'hand-left-outline', text: t('challenge.crossmath.how1') },
+                  { icon: 'grid-outline', text: t('challenge.crossmath.how2') },
+                  { icon: 'checkmark-circle-outline', text: t('challenge.crossmath.how3') },
+                ]}
+              />
+            }
+          />
+          {result?.isCorrect ? (
+            <View style={styles.centerRow}>
+              <Celebration size={72} />
             </View>
-          ))}
+          ) : null}
         </View>
-      ) : null}
-
-      {!result && tileSize > 0 ? (
-        <View style={{ gap: theme.spacing.xs }}>
-          <Text variant="caption" tone="muted" align="center">
-            {tile !== null
-              ? t('challenge.crossmath.pickSquare', { value: bank[tile] })
-              : slot !== null
-                ? t('challenge.crossmath.pickTile')
-                : t('challenge.crossmath.tilesLabel')}
+      }
+      board={
+        <BoardViewport fit={measured ? fit : NO_SCROLL}>
+          {unit > 0 ? (
+            <View style={[styles.board, { gap: GAP }]}>
+              {cells.map((row, r) => (
+                <View key={r} style={[styles.row, { gap: GAP }]}>
+                  {row.map((value, col) => renderCell(value, r, col))}
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </BoardViewport>
+      }
+      input={
+        playing && tileSize > 0 ? (
+          <CollapsiblePad folded={compactBank} compactContent={tiles}>
+            <View style={{ gap: theme.spacing.xs }}>
+              <Text variant="caption" tone="muted" align="center">
+                {tile !== null
+                  ? t('challenge.crossmath.pickSquare', { value: bank[tile] })
+                  : slot !== null
+                    ? t('challenge.crossmath.pickTile')
+                    : t('challenge.crossmath.tilesLabel')}
+              </Text>
+              {tiles}
+            </View>
+          </CollapsiblePad>
+        ) : null
+      }
+      status={
+        status ? (
+          <Text variant="caption" tone="muted" align="center" accessibilityLiveRegion="polite">
+            {status}
           </Text>
-          <View style={[styles.bank, { gap: theme.spacing.xs }]}>
-            {bank.map((value, k) => {
-              const isUsed = used.has(k);
-              const selected = tile === k;
-              return (
-                <PressableScale
-                  key={k}
-                  haptic
-                  disabled={locked || isUsed}
-                  onPress={() => choose(k, 'tile')}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    isUsed
-                      ? t('challenge.crossmath.tileUsed', { value })
-                      : t('challenge.crossmath.tile', { value })
-                  }
-                  accessibilityState={{ selected, disabled: locked || isUsed }}
-                  style={[
-                    styles.center,
-                    {
-                      width: tileSize,
-                      height: tileSize,
-                      borderRadius: radius,
-                      backgroundColor: isUsed ? 'transparent' : selected ? c.secondary : filledBg,
-                      borderWidth: isUsed ? 1.5 : selected ? 3 : chunky ? 2 : 1,
-                      borderBottomWidth: isUsed ? 1.5 : chunky && !selected ? 5 : selected ? 3 : 1,
-                      borderStyle: isUsed ? 'dashed' : 'solid',
-                      borderColor: isUsed ? c.border : selected ? c.text : c.primaryPressed,
-                      transform:
-                        selected && !theme.reducedMotion ? [{ translateY: -4 }] : undefined,
-                    },
-                  ]}>
-                  {!isUsed ? (
-                    <Text
-                      weight="bold"
-                      color={selected ? c.onSecondary : filledFg}
-                      maxFontSizeMultiplier={1}
-                      style={{
-                        fontSize: cellFont(tileSize, value >= 100 ? 0.34 : 0.44, 0.56),
-                        lineHeight: Math.round(cellFont(tileSize, 0.44, 0.56) * 1.2),
-                      }}>
-                      {value}
-                    </Text>
-                  ) : null}
-                </PressableScale>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {status ? (
-        <Text variant="caption" tone="muted" align="center" accessibilityLiveRegion="polite">
-          {status}
-        </Text>
-      ) : null}
-
-      {!result && width > 0 ? (
-        <>
-          <View style={styles.centerRow}>
-            <Chip
-              label={t('challenge.crossmath.clear')}
+        ) : null
+      }
+      actions={
+        playing ? (
+          <PinnedActionBar>
+            <PadKey
               icon="refresh"
+              width={toolKey}
+              height={toolKey}
+              accessibilityLabel={t('challenge.crossmath.clear')}
               onPress={() => {
                 if (locked) return;
                 setDraft(initial);
@@ -448,18 +515,19 @@ export function CrossMath({
                 setSlot(null);
               }}
             />
-          </View>
-          <Button
-            title={t('challenge.check')}
-            icon="checkmark-circle-outline"
-            size="lg"
-            disabled={locked || !allFilled}
-            loading={!!pending && !result}
-            onPress={submit}
-          />
-        </>
-      ) : null}
-    </View>
+            <Button
+              title={t('challenge.check')}
+              icon="checkmark-circle-outline"
+              size={frame.compact ? 'md' : 'lg'}
+              disabled={locked || !allFilled}
+              loading={!!pending && !result}
+              onPress={submit}
+              style={styles.flex}
+            />
+          </PinnedActionBar>
+        ) : null
+      }
+    />
   );
 }
 
@@ -578,6 +646,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   center: { alignItems: 'center', justifyContent: 'center' },
   centerRow: { flexDirection: 'row', justifyContent: 'center' },
+  flex: { flex: 1 },
   bank: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   okDot: { position: 'absolute' },
   mine: {

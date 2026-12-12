@@ -17,9 +17,15 @@ const MAX_OS_SCALE = 1.4;
 export interface PlayFit {
   compact: boolean;
   level: number;
+  /**
+   * Height (pt) the challenge may take without the play screen scrolling (measured; board games
+   * fit their board, pad and pinned Check button into it, see `src/challenges/board`). 0 =
+   * unknown (first frame, dev galleries): size by width only.
+   */
+  available: number;
 }
 
-const PlayFitContext = createContext<PlayFit>({ compact: false, level: 0 });
+const PlayFitContext = createContext<PlayFit>({ compact: false, level: 0, available: 0 });
 
 export const PlayFitProvider = PlayFitContext.Provider;
 

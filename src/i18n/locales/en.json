@@ -799,7 +799,9 @@
       "noteDigit": "Note {{digit}}",
       "notesOn": "Notes on",
       "notesOff": "Notes",
-      "erase": "Erase"
+      "erase": "Erase",
+      "how1": "Tap an empty cell, then a number below.",
+      "how3": "Pencil: jot small notes in a cell. Eraser: clear a cell."
     },
     "math": {
       "timeUp": "Time's up, but you can still answer",
@@ -896,7 +898,10 @@
       "pictureTitle": "{{title}}!",
       "solved": "You solved the picture!",
       "solutionHint": "Here is the picture. Red cells are where your grid was different.",
-      "scrollHint": "Scroll sideways to see the whole grid."
+      "scrollHint": "Scroll sideways to see the whole grid.",
+      "how1": "The numbers tell how many cells in a row or column are filled, in order, with a gap between groups.",
+      "how2": "Tap a cell to fill it. Long-press it (or use the ✕ mode) to mark it empty.",
+      "how3": "Drag along a row or column to paint a whole line."
     },
     "spot": {
       "title": "Spot the differences",
@@ -915,6 +920,10 @@
       "foundShort": "different!",
       "showList": "Use a list",
       "showPictures": "Use the pictures",
+      "pictureA": "Picture 1",
+      "pictureB": "Picture 2",
+      "flipHelp": "Switch between the pictures to compare. Tap what is different.",
+      "pictureSwitch": "Show picture {{n}}",
       "kinds": {
         "tree": "Tree",
         "sun": "Sun",
@@ -1019,6 +1028,10 @@
       "left_other": "{{count}} guesses left",
       "exactLegend": "Right friend, right spot",
       "nearLegend": "Right friend, wrong spot",
+      "exactShort": "Right spot",
+      "nearShort": "Wrong spot",
+      "repeatsShort": "Friends can repeat",
+      "noRepeatsShort": "Each friend once",
       "exactCount_one": "{{count}} right friend in the right spot",
       "exactCount_other": "{{count}} right friends in the right spot",
       "nearCount_one": "{{count}} right friend in the wrong spot",

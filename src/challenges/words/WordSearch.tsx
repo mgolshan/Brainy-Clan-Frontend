@@ -11,11 +11,18 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import type { GridCell, WordPlacement, WordSearchPayload, WordSearchResponse } from '@/api/types';
+import {
+  BoardGameLayout,
+  BoardViewport,
+  MIN_TAP_CELL,
+  NO_SCROLL,
+  fitBoard,
+  useBoardFrame,
+} from '@/challenges/board';
 import { draftKey, useChallengeDraft } from '@/challenges/drafts';
 import type { ChallengeComponentProps } from '@/challenges/registry';
 import { useCellFont } from '@/challenges/useCellFont';
 import { useFitToHeight } from '@/challenges/useFitToHeight';
-import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { useScreenReaderEnabled } from '@/challenges/useScreenReader';
 import {
   isPlacement,
@@ -165,7 +172,8 @@ export function WordSearch({
   const [tapStart, setTapStart] = useState<GridCell | null>(null);
   const [miss, setMiss] = useState(false);
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
-  const [width, onLayout] = useMeasuredWidth();
+  const frame = useBoardFrame();
+  const width = frame.width;
   const [lastFound, setLastFound] = useState<string | null>(null);
   const screenReader = useScreenReaderEnabled();
   const cellFont = useCellFont();
@@ -185,11 +193,24 @@ export function WordSearch({
     return c.categories[(i < 0 ? 0 : i) % c.categories.length];
   };
 
-  // Fitted to the window height in landscape (iPad sideways), like the Sudoku board.
-  const cell = useFitToHeight(
-    width ? Math.floor(Math.min((width - 4) / cols, theme.touchTarget)) : 0,
+  // Measured height (play screen): the grid takes what the words, status and Give up leave
+  // (letters never below the 36 pt tap floor). Unmeasured: fitted to the window height in
+  // landscape (iPad sideways), like before.
+  const byWidth = width ? Math.floor(Math.min((width - 4) / cols, theme.touchTarget)) : 0;
+  const landscapeCell = useFitToHeight(byWidth, rows);
+  const fit = fitBoard({
+    available: frame.available,
+    width,
+    cols,
     rows,
-  );
+    extraWidth: 4,
+    extraHeight: 4,
+    reserved: frame.reserved,
+    minCell: MIN_TAP_CELL,
+    maxCell: theme.touchTarget,
+  });
+  const measured = frame.available > 0;
+  const cell = width ? (measured ? fit.cell : landscapeCell) : 0;
 
   // Every word found → submit (the last band shows briefly first).
   const allFound = !result && !pending && remaining.length === 0;
@@ -319,172 +340,192 @@ export function WordSearch({
   }, [announce, screenReader]);
 
   return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        <Text variant="title" accessibilityRole="header">
-          {t('challenge.word.searchTitle')}
-        </Text>
-        <Text
-          variant="caption"
-          tone="muted"
-          accessibilityLabel={`${t('challenge.word.searchHelp')} ${t('challenge.word.gridLabel', { rows, cols })}`}>
-          {t('challenge.word.searchHelp')}
-        </Text>
-      </View>
+    <BoardGameLayout
+      frame={frame}
+      pinned={!result}
+      header={
+        <View style={{ gap: frame.compact ? theme.spacing.xs : theme.spacing.sm }}>
+          <View style={{ gap: theme.spacing.xxs }}>
+            <Text variant="title" accessibilityRole="header">
+              {t('challenge.word.searchTitle')}
+            </Text>
+            <Text
+              variant="caption"
+              tone="muted"
+              accessibilityLabel={`${t('challenge.word.searchHelp')} ${t('challenge.word.gridLabel', { rows, cols })}`}>
+              {t('challenge.word.searchHelp')}
+            </Text>
+          </View>
 
-      <View style={[styles.words, { gap: theme.spacing.xs }]}>
-        {words.map((w) => {
-          const done = foundWords.has(normalizeWord(w));
-          const isMissed = !!result && !done;
-          const color = colorOf(w);
-          return (
+          <View style={[styles.words, { gap: theme.spacing.xs }]}>
+            {words.map((w) => {
+              const done = foundWords.has(normalizeWord(w));
+              const isMissed = !!result && !done;
+              const color = colorOf(w);
+              return (
+                <View
+                  key={w}
+                  accessible
+                  accessibilityLabel={
+                    done
+                      ? t('challenge.word.foundWord', { word: w })
+                      : t('challenge.word.toFind', { word: w })
+                  }
+                  style={[
+                    styles.wordChip,
+                    {
+                      borderRadius: theme.radius.pill,
+                      paddingHorizontal: theme.spacing.sm,
+                      backgroundColor: done
+                        ? withAlpha(color, 0.25)
+                        : isMissed
+                          ? c.dangerSoft
+                          : c.surfaceAlt,
+                      borderColor: done ? color : isMissed ? c.danger : c.border,
+                    },
+                  ]}>
+                  <Text
+                    variant="label"
+                    weight="bold"
+                    color={done ? c.textMuted : isMissed ? c.danger : c.text}
+                    style={done ? styles.struck : undefined}>
+                    {normalizeWord(w)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      }
+      board={
+        <BoardViewport fit={measured ? fit : NO_SCROLL}>
+          {cell > 0 ? (
             <View
-              key={w}
-              accessible
-              accessibilityLabel={
-                done
-                  ? t('challenge.word.foundWord', { word: w })
-                  : t('challenge.word.toFind', { word: w })
-              }
               style={[
-                styles.wordChip,
+                styles.frame,
                 {
-                  borderRadius: theme.radius.pill,
-                  paddingHorizontal: theme.spacing.sm,
-                  backgroundColor: done
-                    ? withAlpha(color, 0.25)
-                    : isMissed
-                      ? c.dangerSoft
-                      : c.surfaceAlt,
-                  borderColor: done ? color : isMissed ? c.danger : c.border,
+                  borderColor: miss
+                    ? c.danger
+                    : result
+                      ? result.isCorrect
+                        ? c.success
+                        : c.danger
+                      : theme.key === 'classic'
+                        ? c.borderStrong
+                        : c.border,
+                  borderRadius: theme.radius.md,
+                  backgroundColor: c.surface,
                 },
               ]}>
-              <Text
-                variant="label"
-                weight="bold"
-                color={done ? c.textMuted : isMissed ? c.danger : c.text}
-                style={done ? styles.struck : undefined}>
-                {normalizeWord(w)}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-
-      {cell > 0 ? (
-        <View
-          style={[
-            styles.frame,
-            {
-              borderColor: miss
-                ? c.danger
-                : result
-                  ? result.isCorrect
-                    ? c.success
-                    : c.danger
-                  : theme.key === 'classic'
-                    ? c.borderStrong
-                    : c.border,
-              borderRadius: theme.radius.md,
-              backgroundColor: c.surface,
-            },
-          ]}>
-          <GestureDetector gesture={gesture}>
-            <View style={[styles.grid, webNoSelect, { width: cell * cols, height: cell * rows }]}>
-              {found.map((f) => (
-                <Band
-                  key={`f-${f.word}`}
-                  start={f.start}
-                  end={f.end}
-                  cell={cell}
-                  color={colorOf(f.word)}
-                />
-              ))}
-              {missed.map((f) => (
-                <Band
-                  key={`m-${f.word}`}
-                  start={f.start}
-                  end={f.end}
-                  cell={cell}
-                  color={c.danger}
-                  dashed
-                />
-              ))}
-              {selection ? (
-                <Band start={selection.start} end={selection.end} cell={cell} color={c.primary} />
-              ) : tapStart ? (
-                <Band start={tapStart} end={tapStart} cell={cell} color={c.primary} />
-              ) : null}
-              <View
-                pointerEvents={screenReader ? 'box-none' : 'none'}
-                style={StyleSheet.absoluteFill}>
-                {grid.map((row, r) => (
-                  <View key={r} style={styles.row} pointerEvents="box-none">
-                    {row.map((letter, col) => {
-                      const shown = normalizeWord(letter);
-                      const inWords = wordsAt.get(`${r}:${col}`);
-                      const position = { row: r + 1, col: col + 1, letter: shown };
-                      return (
-                        <LetterCell
-                          key={col}
-                          row={r}
-                          col={col}
-                          letter={shown}
-                          label={
-                            inWords
-                              ? t('challenge.word.cellInWord', {
-                                  ...position,
-                                  words: inWords.join(', '),
-                                })
-                              : t('challenge.word.cell', position)
-                          }
-                          hint={locked ? '' : t('challenge.word.cellHint')}
-                          selected={!!tapStart && sameCell(tapStart, [r, col])}
-                          locked={locked}
-                          size={cell}
-                          fontSize={fontSize}
-                          onPress={pressCell}
-                        />
-                      );
-                    })}
+              <GestureDetector gesture={gesture}>
+                <View
+                  style={[styles.grid, webNoSelect, { width: cell * cols, height: cell * rows }]}>
+                  {found.map((f) => (
+                    <Band
+                      key={`f-${f.word}`}
+                      start={f.start}
+                      end={f.end}
+                      cell={cell}
+                      color={colorOf(f.word)}
+                    />
+                  ))}
+                  {missed.map((f) => (
+                    <Band
+                      key={`m-${f.word}`}
+                      start={f.start}
+                      end={f.end}
+                      cell={cell}
+                      color={c.danger}
+                      dashed
+                    />
+                  ))}
+                  {selection ? (
+                    <Band
+                      start={selection.start}
+                      end={selection.end}
+                      cell={cell}
+                      color={c.primary}
+                    />
+                  ) : tapStart ? (
+                    <Band start={tapStart} end={tapStart} cell={cell} color={c.primary} />
+                  ) : null}
+                  <View
+                    pointerEvents={screenReader ? 'box-none' : 'none'}
+                    style={StyleSheet.absoluteFill}>
+                    {grid.map((row, r) => (
+                      <View key={r} style={styles.row} pointerEvents="box-none">
+                        {row.map((letter, col) => {
+                          const shown = normalizeWord(letter);
+                          const inWords = wordsAt.get(`${r}:${col}`);
+                          const position = { row: r + 1, col: col + 1, letter: shown };
+                          return (
+                            <LetterCell
+                              key={col}
+                              row={r}
+                              col={col}
+                              letter={shown}
+                              label={
+                                inWords
+                                  ? t('challenge.word.cellInWord', {
+                                      ...position,
+                                      words: inWords.join(', '),
+                                    })
+                                  : t('challenge.word.cell', position)
+                              }
+                              hint={locked ? '' : t('challenge.word.cellHint')}
+                              selected={!!tapStart && sameCell(tapStart, [r, col])}
+                              locked={locked}
+                              size={cell}
+                              fontSize={fontSize}
+                              onPress={pressCell}
+                            />
+                          );
+                        })}
+                      </View>
+                    ))}
                   </View>
-                ))}
-              </View>
+                </View>
+              </GestureDetector>
             </View>
-          </GestureDetector>
-        </View>
-      ) : null}
-
-      {!result ? (
-        <View style={{ gap: theme.spacing.xs }}>
-          <Text
-            variant="caption"
-            tone={miss || confirmGiveUp ? 'danger' : 'muted'}
-            align="center"
-            accessibilityLiveRegion="polite">
-            {status}
-          </Text>
-          <Button
-            title={confirmGiveUp ? t('challenge.word.giveUpConfirm') : t('challenge.word.giveUp')}
-            icon="flag-outline"
-            variant={confirmGiveUp ? 'danger' : 'ghost'}
-            disabled={locked}
-            loading={!!pending}
-            onPress={() => {
-              if (!confirmGiveUp) {
-                setConfirmGiveUp(true);
-                return;
-              }
-              onSubmit({ found: draft.found });
-            }}
-          />
-        </View>
-      ) : missed.length > 0 ? (
-        <Text variant="caption" tone="muted">
-          {t('challenge.word.missedHint')}
-        </Text>
-      ) : null}
-    </View>
+          ) : null}
+        </BoardViewport>
+      }
+      actions={
+        <>
+          {!result ? (
+            <View style={{ gap: theme.spacing.xs }}>
+              <Text
+                variant="caption"
+                tone={miss || confirmGiveUp ? 'danger' : 'muted'}
+                align="center"
+                accessibilityLiveRegion="polite">
+                {status}
+              </Text>
+              <Button
+                title={
+                  confirmGiveUp ? t('challenge.word.giveUpConfirm') : t('challenge.word.giveUp')
+                }
+                icon="flag-outline"
+                variant={confirmGiveUp ? 'danger' : 'ghost'}
+                disabled={locked}
+                loading={!!pending}
+                onPress={() => {
+                  if (!confirmGiveUp) {
+                    setConfirmGiveUp(true);
+                    return;
+                  }
+                  onSubmit({ found: draft.found });
+                }}
+              />
+            </View>
+          ) : missed.length > 0 ? (
+            <Text variant="caption" tone="muted">
+              {t('challenge.word.missedHint')}
+            </Text>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 

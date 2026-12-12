@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import type { PlaySession, ThemeKey } from '@/api/types';
 import { cardPaddingFor } from '@/challenges/fit';
@@ -10,7 +10,7 @@ import { PLAY_LAYOUT_SAMPLES } from '@/features/dev/playLayoutSamples';
 import { FeedbackPanel } from '@/features/play/components/FeedbackPanel';
 import { PlayHeader } from '@/features/play/screens/PlayScreen';
 import { usePlayScreenFit } from '@/features/play/usePlayScreenFit';
-import { Badge, Card, Screen, Text, ThemeProvider, WORLD_ORDER, useTheme } from '@/ui';
+import { Card, Screen, Text, ThemeProvider, WORLD_ORDER, useTheme } from '@/ui';
 
 const SESSION: PlaySession = {
   id: -1,
@@ -48,32 +48,45 @@ function Stage({ sampleKey, phase }: { sampleKey: string; phase: 'question' | 'f
     return <Text>{`Unknown sample ${sampleKey}`}</Text>;
   }
   const Challenge = def.component;
+  const fills = !!def.fills && !result;
   return (
     <Screen
       width={def.wide ? 'wide' : 'reading'}
       plain
       edges={['top', 'bottom']}
       {...fitting.screenProps}>
-      <PlayHeader session={SESSION} inRedemption={false} redemption={{ answered: 0, total: 0 }} />
+      <PlayHeader
+        session={SESSION}
+        inRedemption={false}
+        redemption={{ answered: 0, total: 0 }}
+        points={item.points}
+      />
       <Card
         padding={def.wide ? 'xs' : cardPaddingFor(fitting.fit.compact, fitting.fit.level)}
-        style={{ gap: theme.spacing.sm }}>
-        {(item.points ?? 1) > 1 ? (
-          <View style={styles.worth}>
-            <Badge label={`+${item.points}`} tone="accent" icon="star" sticker />
-          </View>
-        ) : null}
+        style={[{ gap: theme.spacing.sm }, fills ? { flexGrow: 1 } : null]}>
         <PlayFitProvider value={fitting.fit}>
-          <Challenge
-            item={item}
-            avatar="fox"
-            result={result}
-            onSubmit={(response) =>
-              setResult({ isCorrect: false, correctResponse: null, submitted: response })
-            }
-          />
+          {/* Measured: board games fit into the height left for the challenge. */}
+          <View onLayout={fitting.onChallengeLayout} style={fills ? { flexGrow: 1 } : null}>
+            <Challenge
+              item={item}
+              avatar="fox"
+              result={result}
+              onSubmit={(response) =>
+                setResult({ isCorrect: false, correctResponse: null, submitted: response })
+              }
+            />
+          </View>
         </PlayFitProvider>
       </Card>
+      {!result ? (
+        <View
+          onLayout={fitting.onSlackLayout}
+          style={{
+            flexGrow: fills ? 0 : 1,
+            marginTop: -(fitting.fit.compact ? theme.spacing.sm : theme.spacing.md),
+          }}
+        />
+      ) : null}
       {result ? (
         <FeedbackPanel
           isCorrect={result.isCorrect}
@@ -134,7 +147,3 @@ export function PlayLayoutPreview(initial: PreviewParams) {
     </ThemeProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  worth: { flexDirection: 'row', justifyContent: 'flex-end' },
-});

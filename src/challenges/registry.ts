@@ -71,6 +71,11 @@ export interface ChallengeDefinition<TPayload = unknown, TResponse = unknown> {
   describeCorrect: (payload: TPayload, correctResponse: unknown) => string | null;
   /** Needs the full width (big grids): the play screen uses a slimmer card padding. */
   wide?: boolean;
+  /**
+   * Lays out with `BoardGameLayout` (`src/challenges/board`): during the question the card
+   * stretches to the screen height so the game can fill it (Check pinned at the bottom).
+   */
+  fills?: boolean;
   /** Fast-paced: after a correct answer the session moves on by itself. */
   quickFlow?: boolean;
 }
@@ -108,6 +113,7 @@ export const challengeRegistry: Partial<Record<ChallengeTypeKey, ChallengeDefini
     // The solution is drawn in the grid itself.
     describeCorrect: () => null,
     wide: true,
+    fills: true,
   }),
   math_sprint: define({
     component: MathSprint,
@@ -140,6 +146,7 @@ export const challengeRegistry: Partial<Record<ChallengeTypeKey, ChallengeDefini
     // The renderer shows the solved picture and its name.
     describeCorrect: () => null,
     wide: true,
+    fills: true,
   }),
   spot_difference: define({
     component: SpotDifference,
@@ -147,6 +154,7 @@ export const challengeRegistry: Partial<Record<ChallengeTypeKey, ChallengeDefini
     // Missed differences are circled in the pictures.
     describeCorrect: () => null,
     wide: true,
+    fills: true,
   }),
   cross_math: define({
     component: CrossMath,
@@ -154,6 +162,7 @@ export const challengeRegistry: Partial<Record<ChallengeTypeKey, ChallengeDefini
     // The renderer fills in the solution and marks the squares that differed.
     describeCorrect: () => null,
     wide: true,
+    fills: true,
   }),
   maze: define({
     component: Maze,
@@ -161,12 +170,14 @@ export const challengeRegistry: Partial<Record<ChallengeTypeKey, ChallengeDefini
     // The renderer draws the shortest route after a wrong answer.
     describeCorrect: () => null,
     wide: true,
+    fills: true,
   }),
   code_breaker: define({
     component: CodeBreaker,
     isValidPayload: isCodeBreakerPayload,
     // The renderer reveals the secret line.
     describeCorrect: () => null,
+    fills: true,
   }),
 };
 

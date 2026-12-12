@@ -1,7 +1,15 @@
 import type { TFunction } from 'i18next';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import type { CodeBreakerPayload, CodeBreakerResponse } from '@/api/types';
@@ -20,10 +28,16 @@ import {
   type CodeBreakerDraft,
   type Feedback,
 } from '@/challenges/codebreaker/logic';
+import {
+  BoardGameLayout,
+  BoardHeader,
+  HowToPlay,
+  PinnedActionBar,
+  useBoardFrame,
+} from '@/challenges/board';
+import { MIN_PEG_TAP, historyMaxHeight, paletteLayout } from '@/challenges/codebreaker/fit';
 import { draftKey, useChallengeDraft } from '@/challenges/drafts';
-import { HowToPlay } from '@/challenges/HowToPlay';
 import type { ChallengeComponentProps } from '@/challenges/registry';
-import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { useScreenReaderEnabled } from '@/challenges/useScreenReader';
 import { CHALLENGE_ROOT_ID, useWebKeys } from '@/challenges/useWebKeys';
 import {
@@ -31,7 +45,6 @@ import {
   Badge,
   Button,
   Celebration,
-  Chip,
   Icon,
   PressableScale,
   Text,
@@ -97,7 +110,14 @@ export function CodeBreaker({
   );
   const [slot, setSlot] = useState<number | null>(null);
   const [announce, setAnnounce] = useState<string | null>(null);
-  const [width, onLayout] = useMeasuredWidth();
+  const frame = useBoardFrame();
+  const [inputHeight, setInputHeight] = useState(0);
+  const onInputLayout = useCallback((event: LayoutChangeEvent) => {
+    const h = Math.round(event.nativeEvent.layout.height);
+    setInputHeight((prev) => (prev === h ? prev : h));
+  }, []);
+  const historyRef = useRef<ScrollViewInstance | null>(null);
+  const toLatest = useCallback(() => historyRef.current?.scrollToEnd({ animated: false }), []);
 
   useEffect(() => {
     if (result) clearDraft();
@@ -193,26 +213,53 @@ export function CodeBreaker({
     return () => clearTimeout(timer);
   }, [finished, disabled, send]);
 
-  // --- layout
-  // Guess rows: number + friends + markers; the guess being built gets bigger spots.
+  // --- layout: header (rules, secret line, legend), the guess history scrolling in its own
+  // area (latest guess in view), and the guess being built + palette + Try pinned below it.
+  const width = frame.width;
+  const compact = frame.compact;
   const markerBox = Math.ceil(length / 2) * 16 + 4;
   const rowExtras = 22 + markerBox + theme.spacing.xs * (length + 1) + theme.spacing.xxs * 2;
   const small = width
-    ? Math.max(26, Math.floor(Math.min((width - rowExtras) / length, theme.touchTarget * 0.95)))
-    : 0;
-  const big = width
-    ? Math.floor(
-        Math.min((width - theme.spacing.xs * (length - 1)) / length, theme.touchTarget * 1.35),
-      )
-    : 0;
-  const palette = width
-    ? Math.floor(
-        Math.min(
-          (width - theme.spacing.sm * (Math.min(pegs.length, 4) - 1)) / Math.min(pegs.length, 4),
-          theme.touchTarget * 1.3,
+    ? Math.max(
+        26,
+        Math.floor(
+          Math.min((width - rowExtras) / length, theme.touchTarget * (compact ? 0.8 : 0.95)),
         ),
       )
     : 0;
+  const big = width
+    ? Math.max(
+        MIN_PEG_TAP,
+        Math.floor(
+          Math.min(
+            (width - theme.spacing.xs * (length - 1)) / length,
+            theme.touchTarget * (compact ? 0.9 : 1.35),
+          ),
+        ),
+      )
+    : 0;
+  const paletteGap = compact ? theme.spacing.xs : theme.spacing.sm;
+  const palette = paletteLayout({
+    width,
+    count: pegs.length,
+    gap: paletteGap,
+    minSize: compact ? MIN_PEG_TAP : Math.max(MIN_PEG_TAP, theme.touchTarget),
+    maxSize: Math.round(theme.touchTarget * (compact ? 1 : 1.3)),
+  });
+  // Two palette rows on a small phone: smaller keys (still above the tap floor).
+  const paletteSize =
+    compact && palette.perRow < pegs.length
+      ? Math.max(MIN_PEG_TAP, Math.min(palette.size, Math.round(theme.touchTarget * 0.85)))
+      : palette.size;
+  const rowHeight = Math.max(small, 32) + theme.spacing.xxs * 2;
+  const historyCap = historyMaxHeight({
+    // Never uncapped once measured: at worst two rows show (very large text), the page scrolls.
+    available:
+      frame.available > 0 ? Math.max(1, frame.available - frame.reserved - inputHeight) : 0,
+    rowHeight,
+    rowGap: theme.spacing.xs,
+    guesses: guesses.length,
+  });
 
   const resultText = result
     ? result.isCorrect
@@ -224,27 +271,38 @@ export function CodeBreaker({
         ? t('challenge.codebreaker.outOfGuesses')
         : null;
 
-  return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout} nativeID={CHALLENGE_ROOT_ID}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        <Text variant="title" accessibilityRole="header">
-          {t('challenge.codebreaker.title')}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {repeats
-            ? t('challenge.codebreaker.rulesRepeats', { n: length })
-            : t('challenge.codebreaker.rules', { n: length })}
-        </Text>
-      </View>
+  const clear = () => {
+    if (!locked) {
+      setDraft((d) => ({ ...d, current: emptyCurrent(length) }));
+      setSlot(null);
+    }
+  };
 
-      <HowToPlay
-        game="code_breaker"
-        hidden={!!result}
-        steps={[
-          { icon: 'people-outline', text: t('challenge.codebreaker.how1', { n: length }) },
-          { icon: 'checkmark-circle', text: t('challenge.codebreaker.how2') },
-          { icon: 'swap-horizontal', text: t('challenge.codebreaker.how3') },
-        ]}
+  const header = (
+    <View style={{ gap: frame.gap }}>
+      <BoardHeader
+        title={t('challenge.codebreaker.title')}
+        // Small phones: one short line (the How-to sheet has the rest).
+        caption={
+          compact
+            ? repeats
+              ? t('challenge.codebreaker.repeatsShort')
+              : t('challenge.codebreaker.noRepeatsShort')
+            : repeats
+              ? t('challenge.codebreaker.rulesRepeats', { n: length })
+              : t('challenge.codebreaker.rules', { n: length })
+        }
+        right={
+          <HowToPlay
+            game="code_breaker"
+            hidden={!!result}
+            steps={[
+              { icon: 'people-outline', text: t('challenge.codebreaker.how1', { n: length }) },
+              { icon: 'checkmark-circle', text: t('challenge.codebreaker.how2') },
+              { icon: 'swap-horizontal', text: t('challenge.codebreaker.how3') },
+            ]}
+          />
+        }
       />
 
       {result?.isCorrect ? (
@@ -253,200 +311,238 @@ export function CodeBreaker({
         </View>
       ) : null}
 
-      {/* Secret line: locked until scored. */}
+      {/* Secret line (locked until scored) and the guesses left, on one row. */}
       {big > 0 ? (
-        <View
-          style={[styles.rowCenter, { gap: theme.spacing.xs }]}
-          accessible
-          accessibilityLabel={
-            secret
-              ? t('challenge.codebreaker.secretWas', {
-                  pegs: secret.map((i) => names[i] ?? '?').join(', '),
-                })
-              : t('challenge.codebreaker.secretHidden', { n: length })
-          }>
-          {Array.from({ length }, (_, i) => {
-            const peg = secret ? secret[i] : null;
-            return (
-              <PegFace
-                key={i}
-                peg={peg}
-                avatar={peg !== null ? pegs[peg] : null}
-                size={small}
-                hidden={!secret}
-              />
-            );
-          })}
-        </View>
-      ) : null}
-
-      <View style={[styles.counters, { gap: theme.spacing.sm }]}>
-        <Badge
-          label={t('challenge.codebreaker.left', { count: left })}
-          tone={!result && left <= 2 ? 'warning' : 'neutral'}
-          icon="key-outline"
-        />
-      </View>
-
-      {/* Legend: the two markers, with their meaning in words. */}
-      <View style={[styles.legend, { gap: theme.spacing.md }]}>
-        <View style={[styles.rowCenter, { gap: theme.spacing.xxs }]}>
-          <Marker kind="exact" size={18} />
-          <Text variant="caption">{t('challenge.codebreaker.exactLegend')}</Text>
-        </View>
-        <View style={[styles.rowCenter, { gap: theme.spacing.xxs }]}>
-          <Marker kind="near" size={18} />
-          <Text variant="caption">{t('challenge.codebreaker.nearLegend')}</Text>
-        </View>
-      </View>
-
-      {/* Guesses so far. */}
-      {big > 0 && guesses.length ? (
-        <View style={{ gap: theme.spacing.xs }}>
-          {guesses.map((g, k) => (
-            <Appear key={k}>
-              <View
-                accessible
-                accessibilityLabel={t('challenge.codebreaker.guessRow', {
-                  n: k + 1,
-                  pegs: g.map((i) => names[i] ?? '?').join(', '),
-                  feedback: feedbackText(t, feedback[k]),
-                })}
-                style={[
-                  styles.guessRow,
-                  {
-                    gap: theme.spacing.xs,
-                    padding: theme.spacing.xxs,
-                    borderRadius: theme.radius.md,
-                    backgroundColor:
-                      feedback[k].exact === length ? c.successSoft : withAlpha(c.surfaceAlt, 0.7),
-                  },
-                ]}>
-                <Text variant="caption" tone="muted" style={styles.num}>
-                  {k + 1}
-                </Text>
-                {g.map((peg, i) => (
-                  <PegFace key={i} peg={peg} avatar={pegs[peg]} size={small} />
-                ))}
-                <FeedbackPins fb={feedback[k]} length={length} />
-              </View>
-            </Appear>
-          ))}
-        </View>
-      ) : null}
-
-      {/* The guess being built. */}
-      {!over && !result && big > 0 ? (
-        <View style={{ gap: theme.spacing.sm }}>
-          <View style={[styles.rowCenter, { gap: theme.spacing.xs }]}>
-            {current.map((peg, i) => (
-              <PressableScale
-                key={i}
-                haptic
-                disabled={locked}
-                onPress={() => tapSlot(i)}
-                accessibilityRole="button"
-                accessibilityLabel={t('challenge.codebreaker.slot', {
-                  n: i + 1,
-                  value: peg === null ? t('challenge.codebreaker.emptySlot') : names[peg],
-                })}
-                accessibilityState={{ selected: slot === i }}
-                style={[
-                  styles.slot,
-                  {
-                    width: big,
-                    height: big,
-                    borderRadius: big / 2,
-                    borderWidth: slot === i ? 3 : 2,
-                    borderStyle: peg === null && slot !== i ? 'dashed' : 'solid',
-                    borderColor: slot === i ? c.text : withAlpha(c.primary, 0.6),
-                    backgroundColor:
-                      peg === null
-                        ? withAlpha(c.primary, slot === i ? 0.18 : 0.06)
-                        : withAlpha(c.categories[peg % c.categories.length], 0.25),
-                  },
-                ]}>
-                {peg !== null ? (
-                  <SvgXml xml={clanSvg(pegs[peg]) ?? ''} width={big * 0.86} height={big * 0.86} />
-                ) : (
-                  <Text tone="subtle" weight="bold" maxFontSizeMultiplier={1}>
-                    {i + 1}
-                  </Text>
-                )}
-              </PressableScale>
-            ))}
+        <View style={[styles.secretRow, { gap: theme.spacing.sm }]}>
+          <View
+            style={[styles.rowCenter, { gap: theme.spacing.xs }]}
+            accessible
+            accessibilityLabel={
+              secret
+                ? t('challenge.codebreaker.secretWas', {
+                    pegs: secret.map((i) => names[i] ?? '?').join(', '),
+                  })
+                : t('challenge.codebreaker.secretHidden', { n: length })
+            }>
+            {Array.from({ length }, (_, i) => {
+              const peg = secret ? secret[i] : null;
+              return (
+                <PegFace
+                  key={i}
+                  peg={peg}
+                  avatar={peg !== null ? pegs[peg] : null}
+                  size={compact ? Math.min(small, length >= 5 ? 26 : 32) : small}
+                  hidden={!secret}
+                />
+              );
+            })}
           </View>
-
-          <Text variant="caption" tone="muted" align="center">
-            {t('challenge.codebreaker.pickHint')}
-          </Text>
-
-          <View style={[styles.palette, { gap: theme.spacing.sm }]}>
-            {pegs.map((key, i) => (
-              <PaletteKey
-                key={key}
-                index={i}
-                avatar={key}
-                size={palette}
-                label={t('challenge.codebreaker.pegLabel', { n: i + 1, name: names[i] })}
-                disabled={locked}
-                onPress={pick}
-              />
-            ))}
-          </View>
-
-          <View style={[styles.rowCenter, { gap: theme.spacing.sm }]}>
-            <Chip
-              label={t('challenge.codebreaker.clear')}
-              icon="backspace-outline"
-              onPress={() => {
-                if (!locked) {
-                  setDraft((d) => ({ ...d, current: emptyCurrent(length) }));
-                  setSlot(null);
-                }
-              }}
-            />
-          </View>
-          <Button
-            title={t('challenge.codebreaker.try')}
+          <Badge
+            label={t('challenge.codebreaker.left', { count: left })}
+            tone={!result && left <= 2 ? 'warning' : 'neutral'}
             icon="key-outline"
-            size="lg"
-            disabled={locked || !isComplete(current)}
-            onPress={tryGuess}
           />
         </View>
       ) : null}
 
-      {resultText || announce ? (
-        <Text
-          variant="caption"
-          align="center"
-          tone={
-            result
-              ? result.isCorrect
-                ? 'success'
-                : 'danger'
-              : status === 'solved'
-                ? 'success'
-                : 'muted'
-          }
-          accessibilityLiveRegion="polite">
-          {resultText ?? announce}
-        </Text>
-      ) : null}
+      {/* Legend: the two markers, with their meaning in words. */}
+      <View style={[styles.legend, { columnGap: theme.spacing.md, rowGap: theme.spacing.xxs }]}>
+        <View style={[styles.rowCenter, { gap: theme.spacing.xxs }]}>
+          <Marker kind="exact" size={18} />
+          <Text variant="caption">
+            {t(compact ? 'challenge.codebreaker.exactShort' : 'challenge.codebreaker.exactLegend')}
+          </Text>
+        </View>
+        <View style={[styles.rowCenter, { gap: theme.spacing.xxs }]}>
+          <Marker kind="near" size={18} />
+          <Text variant="caption">
+            {t(compact ? 'challenge.codebreaker.nearShort' : 'challenge.codebreaker.nearLegend')}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
 
-      {/* Sent automatically; the button only matters when sending failed (try again). */}
-      {over && !result ? (
+  // Guesses so far: their own scrolling area, kept scrolled to the latest guess.
+  const board =
+    big > 0 && guesses.length ? (
+      <ScrollView
+        ref={historyRef}
+        style={historyCap !== undefined ? { maxHeight: historyCap } : undefined}
+        contentContainerStyle={{ gap: theme.spacing.xs }}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator
+        // Latest guess in view: after a new guess and when the area's height changes.
+        onContentSizeChange={toLatest}
+        onLayout={toLatest}>
+        {guesses.map((g, k) => (
+          <Appear key={k}>
+            <View
+              accessible
+              accessibilityLabel={t('challenge.codebreaker.guessRow', {
+                n: k + 1,
+                pegs: g.map((i) => names[i] ?? '?').join(', '),
+                feedback: feedbackText(t, feedback[k]),
+              })}
+              style={[
+                styles.guessRow,
+                {
+                  gap: theme.spacing.xs,
+                  padding: theme.spacing.xxs,
+                  borderRadius: theme.radius.md,
+                  backgroundColor:
+                    feedback[k].exact === length ? c.successSoft : withAlpha(c.surfaceAlt, 0.7),
+                },
+              ]}>
+              <Text variant="caption" tone="muted" style={styles.num}>
+                {k + 1}
+              </Text>
+              {g.map((peg, i) => (
+                <PegFace key={i} peg={peg} avatar={pegs[peg]} size={small} />
+              ))}
+              <FeedbackPins fb={feedback[k]} length={length} />
+            </View>
+          </Appear>
+        ))}
+      </ScrollView>
+    ) : (
+      <View />
+    );
+
+  // The guess being built and the friends to pick from.
+  const input =
+    !over && !result && big > 0 ? (
+      <View style={{ gap: frame.gap }} onLayout={onInputLayout}>
+        <View style={[styles.rowCenter, { gap: theme.spacing.xs }]}>
+          {current.map((peg, i) => (
+            <PressableScale
+              key={i}
+              haptic
+              disabled={locked}
+              onPress={() => tapSlot(i)}
+              accessibilityRole="button"
+              accessibilityLabel={t('challenge.codebreaker.slot', {
+                n: i + 1,
+                value: peg === null ? t('challenge.codebreaker.emptySlot') : names[peg],
+              })}
+              accessibilityState={{ selected: slot === i }}
+              style={[
+                styles.slot,
+                {
+                  width: big,
+                  height: big,
+                  borderRadius: big / 2,
+                  borderWidth: slot === i ? 3 : 2,
+                  borderStyle: peg === null && slot !== i ? 'dashed' : 'solid',
+                  borderColor: slot === i ? c.text : withAlpha(c.primary, 0.6),
+                  backgroundColor:
+                    peg === null
+                      ? withAlpha(c.primary, slot === i ? 0.18 : 0.06)
+                      : withAlpha(c.categories[peg % c.categories.length], 0.25),
+                },
+              ]}>
+              {peg !== null ? (
+                <SvgXml xml={clanSvg(pegs[peg]) ?? ''} width={big * 0.86} height={big * 0.86} />
+              ) : (
+                <Text tone="subtle" weight="bold" maxFontSizeMultiplier={1}>
+                  {i + 1}
+                </Text>
+              )}
+            </PressableScale>
+          ))}
+        </View>
+
+        {/* Small phones: the How-to sheet explains picking. */}
+        {!compact ? (
+          <Text variant="caption" tone="muted" align="center">
+            {t('challenge.codebreaker.pickHint')}
+          </Text>
+        ) : null}
+
+        <View
+          style={[
+            styles.palette,
+            { gap: paletteGap, maxWidth: palette.perRow * (paletteSize + paletteGap) },
+          ]}>
+          {pegs.map((key, i) => (
+            <PaletteKey
+              key={key}
+              index={i}
+              avatar={key}
+              size={paletteSize}
+              label={t('challenge.codebreaker.pegLabel', { n: i + 1, name: names[i] })}
+              disabled={locked}
+              onPress={pick}
+            />
+          ))}
+        </View>
+      </View>
+    ) : undefined;
+
+  const actions =
+    !over && !result && big > 0 ? (
+      <PinnedActionBar>
+        <Button
+          title={t('challenge.codebreaker.clear')}
+          icon="backspace-outline"
+          variant="secondary"
+          size={compact ? 'md' : 'lg'}
+          fullWidth={false}
+          disabled={locked || current.every((p) => p === null)}
+          onPress={clear}
+        />
+        <Button
+          title={t('challenge.codebreaker.try')}
+          icon="key-outline"
+          size={compact ? 'md' : 'lg'}
+          disabled={locked || !isComplete(current)}
+          onPress={tryGuess}
+          style={styles.flex}
+        />
+      </PinnedActionBar>
+    ) : over && !result ? (
+      // Sent automatically; the button only matters when sending failed (try again).
+      <PinnedActionBar>
         <Button
           title={t('challenge.check')}
           icon="checkmark-circle-outline"
-          size="lg"
+          size={compact ? 'md' : 'lg'}
           disabled={!!disabled || !!pending}
           loading={!!pending}
           onPress={send}
+          style={styles.flex}
         />
-      ) : null}
-    </View>
+      </PinnedActionBar>
+    ) : undefined;
+
+  return (
+    <BoardGameLayout
+      frame={frame}
+      nativeID={CHALLENGE_ROOT_ID}
+      header={header}
+      board={board}
+      input={input}
+      status={
+        resultText || announce ? (
+          <Text
+            variant="caption"
+            align="center"
+            tone={
+              result
+                ? result.isCorrect
+                  ? 'success'
+                  : 'danger'
+                : status === 'solved'
+                  ? 'success'
+                  : 'muted'
+            }
+            accessibilityLiveRegion="polite">
+            {resultText ?? announce}
+          </Text>
+        ) : undefined
+      }
+      actions={actions}
+    />
   );
 }
 
@@ -607,7 +703,12 @@ const PaletteKey = memo(function PaletteKey({
 
 const styles = StyleSheet.create({
   rowCenter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  counters: { flexDirection: 'row', justifyContent: 'center' },
+  secretRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   legend: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -620,6 +721,12 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   pins: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center' },
   pin: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
-  palette: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  palette: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
+  flex: { flex: 1 },
   keyHint: { position: 'absolute', bottom: 2, right: 6 },
 });

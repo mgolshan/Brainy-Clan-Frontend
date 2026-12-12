@@ -832,7 +832,9 @@
       "noteDigit": "Note {{digit}}",
       "notesOn": "Notes activées",
       "notesOff": "Notes",
-      "erase": "Effacer"
+      "erase": "Effacer",
+      "how1": "Touche une case vide, puis un chiffre en dessous.",
+      "how3": "Crayon : note de petits chiffres dans une case. Gomme : vide une case."
     },
     "math": {
       "timeUp": "Le temps est écoulé, mais tu peux encore répondre",
@@ -932,7 +934,10 @@
       "pictureTitle": "{{title}} !",
       "solved": "Tu as trouvé le dessin !",
       "solutionHint": "Voici le dessin. Les cases rouges sont celles où ta grille était différente.",
-      "scrollHint": "Fais défiler sur le côté pour voir toute la grille."
+      "scrollHint": "Fais défiler sur le côté pour voir toute la grille.",
+      "how1": "Les nombres indiquent combien de cases sont remplies dans la ligne ou la colonne, dans l’ordre, avec un espace entre les groupes.",
+      "how2": "Touche une case pour la remplir. Appui long (ou le mode ✕) pour la marquer vide.",
+      "how3": "Glisse le long d’une ligne ou d’une colonne pour la peindre d’un coup."
     },
     "spot": {
       "title": "Jeu des différences",
@@ -951,6 +956,10 @@
       "foundShort": "différent !",
       "showList": "Utiliser une liste",
       "showPictures": "Utiliser les images",
+      "pictureA": "Image 1",
+      "pictureB": "Image 2",
+      "flipHelp": "Passe d’une image à l’autre pour comparer. Touche ce qui est différent.",
+      "pictureSwitch": "Afficher l’image {{n}}",
       "kinds": {
         "tree": "Arbre",
         "sun": "Soleil",
@@ -1056,6 +1065,10 @@
       "left_other": "Il reste {{count}} essais",
       "exactLegend": "Bon ami, bonne place",
       "nearLegend": "Bon ami, mauvaise place",
+      "exactShort": "Bonne place",
+      "nearShort": "Mauvaise place",
+      "repeatsShort": "Les amis peuvent revenir",
+      "noRepeatsShort": "Chaque ami une fois",
       "exactCount_one": "{{count}} bon ami à la bonne place",
       "exactCount_many": "{{count}} bons amis à la bonne place",
       "exactCount_other": "{{count}} bons amis à la bonne place",

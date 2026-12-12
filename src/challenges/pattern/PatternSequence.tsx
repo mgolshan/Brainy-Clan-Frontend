@@ -15,9 +15,16 @@ import {
   readInput,
   tapPad,
 } from '@/challenges/pattern/logic';
+import {
+  BoardGameLayout,
+  BoardViewport,
+  MIN_TAP_CELL,
+  NO_SCROLL,
+  fitBoard,
+  useBoardFrame,
+} from '@/challenges/board';
 import type { ChallengeComponentProps } from '@/challenges/registry';
 import { useFitToHeight } from '@/challenges/useFitToHeight';
-import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { useScreenReaderEnabled } from '@/challenges/useScreenReader';
 import { CHALLENGE_ROOT_ID } from '@/challenges/useWebKeys';
 import { Button, PressableScale, Text, useTheme, useUiSound, withAlpha } from '@/ui';
@@ -162,14 +169,30 @@ export function PatternSequence({
   );
 
   // Layout: pads in a 2- to 4-column grid, fitted to the window height in landscape.
-  const [width, onLayout] = useMeasuredWidth();
+  // Measured height (play screen): the pads shrink so the rules, dots and Start fit one screen
+  // (never below the touch target).
+  const frame = useBoardFrame();
+  const width = frame.width;
   const cols = padColumns(pads.length);
   const rows = Math.ceil(pads.length / cols);
-  const gap = theme.spacing.md;
-  const pad = useFitToHeight(
-    width ? Math.floor(Math.min((width - gap * (cols - 1)) / cols, theme.touchTarget * 2.4)) : 0,
+  const gap = frame.compact ? theme.spacing.sm : theme.spacing.md;
+  const byWidth = width
+    ? Math.floor(Math.min((width - gap * (cols - 1)) / cols, theme.touchTarget * 2.4))
+    : 0;
+  const landscapePad = useFitToHeight(byWidth, rows);
+  const fit = fitBoard({
+    available: frame.available,
+    width,
+    cols,
     rows,
-  );
+    extraWidth: gap * (cols - 1),
+    extraHeight: gap * (rows - 1),
+    reserved: frame.reserved,
+    minCell: Math.max(MIN_TAP_CELL, theme.touchTarget),
+    maxCell: theme.touchTarget * 2.4,
+  });
+  const measured = frame.available > 0;
+  const pad = width ? (measured ? fit.cell : landscapePad) : 0;
 
   const phaseText = result
     ? result.isCorrect
@@ -187,144 +210,169 @@ export function PatternSequence({
   const filled = phase === 'watch' ? played : input.length;
 
   return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout} nativeID={CHALLENGE_ROOT_ID}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        <Text variant="title" accessibilityRole="header">
-          {phase === 'input' || result
-            ? t('challenge.pattern.yourTurn')
-            : t('challenge.pattern.watch')}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {t('challenge.pattern.rules')}
-        </Text>
-      </View>
+    <BoardGameLayout
+      frame={frame}
+      nativeID={CHALLENGE_ROOT_ID}
+      pinned={!result}
+      header={
+        <View style={{ gap: frame.compact ? theme.spacing.sm : theme.spacing.md }}>
+          <View style={{ gap: theme.spacing.xxs }}>
+            <Text variant="title" accessibilityRole="header">
+              {phase === 'input' || result
+                ? t('challenge.pattern.yourTurn')
+                : t('challenge.pattern.watch')}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {t('challenge.pattern.rules')}
+            </Text>
+          </View>
 
-      {/* Length indicator: one dot per step (filled while watching, then per tap). */}
-      <View
-        style={[styles.dots, { gap: theme.spacing.xs }]}
-        accessible
-        accessibilityLabel={t('challenge.pattern.length', {
-          done: filled,
-          total: sequence.length,
-        })}>
-        {sequence.map((_, k) => {
-          const wrong = phase !== 'watch' && status === 'wrong' && k === input.length - 1;
-          const done = k < filled;
-          const color = wrong
-            ? c.danger
-            : done
-              ? phase === 'watch'
-                ? c.primary
-                : c.success
-              : c.border;
-          return (
-            <View
-              key={k}
-              style={[
-                styles.dot,
-                {
-                  backgroundColor: done || wrong ? color : 'transparent',
-                  borderColor: color,
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
-
-      {pad > 0 ? (
-        <View style={[styles.pads, { gap, width: pad * cols + gap * (cols - 1) }]}>
-          {pads.map((key, i) => (
-            <Pad
-              key={i}
-              index={i}
-              avatar={key}
-              size={pad}
-              lit={lit === i}
-              label={t('challenge.pattern.pad', { n: i + 1, name: names[i] })}
-              disabled={phase !== 'input' || locked}
-              onPress={onPad}
-            />
-          ))}
-        </View>
-      ) : null}
-
-      {phaseText ? (
-        <Text
-          variant="caption"
-          align="center"
-          tone={result ? (result.isCorrect ? 'success' : 'danger') : 'muted'}>
-          {phaseText}
-        </Text>
-      ) : null}
-      {/* Live region: each step while watching, then progress (Android / web screen readers). */}
-      {announce && !result ? (
-        <Text variant="caption" tone="subtle" align="center" accessibilityLiveRegion="polite">
-          {announce}
-        </Text>
-      ) : null}
-
-      {correctInput ? (
-        <View style={{ gap: theme.spacing.xs }}>
-          <Text variant="caption" tone="muted" align="center">
-            {t('challenge.pattern.wasLabel')}
-          </Text>
+          {/* Length indicator: one dot per step (filled while watching, then per tap). */}
           <View
             style={[styles.dots, { gap: theme.spacing.xs }]}
             accessible
-            accessibilityLabel={t('challenge.pattern.was', {
-              pads: correctInput.map((i) => names[i] ?? '?').join(', '),
+            accessibilityLabel={t('challenge.pattern.length', {
+              done: filled,
+              total: sequence.length,
             })}>
-            {correctInput.map((i, k) => {
-              const xml = clanSvg(pads[i]);
+            {sequence.map((_, k) => {
+              const wrong = phase !== 'watch' && status === 'wrong' && k === input.length - 1;
+              const done = k < filled;
+              const color = wrong
+                ? c.danger
+                : done
+                  ? phase === 'watch'
+                    ? c.primary
+                    : c.success
+                  : c.border;
               return (
                 <View
                   key={k}
                   style={[
-                    styles.mini,
+                    styles.dot,
                     {
-                      width: theme.touchTarget * 0.8,
-                      height: theme.touchTarget * 0.8,
-                      borderRadius: theme.touchTarget,
-                      backgroundColor: withAlpha(c.categories[i % c.categories.length], 0.22),
-                      borderColor: input[k] === i ? c.success : c.border,
+                      backgroundColor: done || wrong ? color : 'transparent',
+                      borderColor: color,
                     },
-                  ]}>
-                  {xml ? (
-                    <SvgXml
-                      xml={xml}
-                      width={theme.touchTarget * 0.7}
-                      height={theme.touchTarget * 0.7}
-                    />
-                  ) : null}
-                </View>
+                  ]}
+                />
               );
             })}
           </View>
         </View>
-      ) : null}
-
-      {phase === 'ready' && !result ? (
-        <Button
-          title={t('challenge.pattern.start')}
-          icon="eye-outline"
-          size="lg"
-          disabled={!!disabled}
-          onPress={watch}
-        />
-      ) : null}
-      {/* Sent at once; the button only matters when sending failed (try again). */}
-      {over && !result ? (
-        <Button
-          title={t('challenge.check')}
-          icon="checkmark-circle-outline"
-          size="lg"
-          disabled={!!disabled || !!pending}
-          loading={!!pending}
-          onPress={() => onSubmit({ input })}
-        />
-      ) : null}
-    </View>
+      }
+      board={
+        <BoardViewport fit={measured ? fit : NO_SCROLL}>
+          {pad > 0 ? (
+            <View style={[styles.pads, { gap, width: pad * cols + gap * (cols - 1) }]}>
+              {pads.map((key, i) => (
+                <Pad
+                  key={i}
+                  index={i}
+                  avatar={key}
+                  size={pad}
+                  lit={lit === i}
+                  label={t('challenge.pattern.pad', { n: i + 1, name: names[i] })}
+                  disabled={phase !== 'input' || locked}
+                  onPress={onPad}
+                />
+              ))}
+            </View>
+          ) : null}
+        </BoardViewport>
+      }
+      status={
+        phaseText || (announce && !result) ? (
+          <View style={{ gap: theme.spacing.xs }}>
+            {phaseText ? (
+              <Text
+                variant="caption"
+                align="center"
+                tone={result ? (result.isCorrect ? 'success' : 'danger') : 'muted'}>
+                {phaseText}
+              </Text>
+            ) : null}
+            {/* Live region: each step while watching, then progress (Android / web screen readers). */}
+            {announce && !result ? (
+              <Text variant="caption" tone="subtle" align="center" accessibilityLiveRegion="polite">
+                {announce}
+              </Text>
+            ) : null}
+          </View>
+        ) : null
+      }
+      input={
+        correctInput ? (
+          <>
+            {correctInput ? (
+              <View style={{ gap: theme.spacing.xs }}>
+                <Text variant="caption" tone="muted" align="center">
+                  {t('challenge.pattern.wasLabel')}
+                </Text>
+                <View
+                  style={[styles.dots, { gap: theme.spacing.xs }]}
+                  accessible
+                  accessibilityLabel={t('challenge.pattern.was', {
+                    pads: correctInput.map((i) => names[i] ?? '?').join(', '),
+                  })}>
+                  {correctInput.map((i, k) => {
+                    const xml = clanSvg(pads[i]);
+                    return (
+                      <View
+                        key={k}
+                        style={[
+                          styles.mini,
+                          {
+                            width: theme.touchTarget * 0.8,
+                            height: theme.touchTarget * 0.8,
+                            borderRadius: theme.touchTarget,
+                            backgroundColor: withAlpha(c.categories[i % c.categories.length], 0.22),
+                            borderColor: input[k] === i ? c.success : c.border,
+                          },
+                        ]}>
+                        {xml ? (
+                          <SvgXml
+                            xml={xml}
+                            width={theme.touchTarget * 0.7}
+                            height={theme.touchTarget * 0.7}
+                          />
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+          </>
+        ) : null
+      }
+      actions={
+        (phase === 'ready' || over) && !result ? (
+          <>
+            {phase === 'ready' && !result ? (
+              <Button
+                title={t('challenge.pattern.start')}
+                icon="eye-outline"
+                size="lg"
+                disabled={!!disabled}
+                onPress={watch}
+              />
+            ) : null}
+            {/* Sent at once; the button only matters when sending failed (try again). */}
+            {over && !result ? (
+              <Button
+                title={t('challenge.check')}
+                icon="checkmark-circle-outline"
+                size="lg"
+                disabled={!!disabled || !!pending}
+                loading={!!pending}
+                onPress={() => onSubmit({ input })}
+              />
+            ) : null}
+          </>
+        ) : null
+      }
+    />
   );
 }
 

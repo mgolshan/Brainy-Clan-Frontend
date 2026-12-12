@@ -10,7 +10,9 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { MathAnswerFormat, MathSprintPayload, MathSprintResponse } from '@/api/types';
+import { MIN_TOUCH } from '@/challenges/fit';
 import { PadKey } from '@/challenges/PadKey';
+import { usePlayFit } from '@/challenges/playFit';
 import type { ChallengeComponentProps } from '@/challenges/registry';
 import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { CHALLENGE_ROOT_ID, useWebKeys } from '@/challenges/useWebKeys';
@@ -178,9 +180,14 @@ export function MathSprint({
     return false;
   }, !locked);
 
-  const gap = theme.spacing.sm;
+  // Small phones: slimmer keys (still ≥ 44 pt), tighter gaps and a smaller Check, so the keypad
+  // and the question fit one screen.
+  const { compact } = usePlayFit();
+  const gap = compact ? theme.spacing.xs : theme.spacing.sm;
   const keyWidth = width ? Math.floor(Math.min((width - gap * 2) / 3, theme.touchTarget * 2.2)) : 0;
-  const keyHeight = Math.max(theme.touchTarget, Math.round(theme.touchTarget * 1.05));
+  const keyHeight = compact
+    ? Math.max(MIN_TOUCH, Math.round(theme.touchTarget * 0.8))
+    : Math.max(theme.touchTarget, Math.round(theme.touchTarget * 1.05));
   const rows = [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], bottomRow(format)];
   // Rows keep the same total width: a four-key row shares the width of three keys + two gaps.
   const widthFor = (count: number) =>
@@ -192,7 +199,10 @@ export function MathSprint({
   const display = shown.replace('-', '−').replace('/', ' ⁄ ');
 
   return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout} nativeID={CHALLENGE_ROOT_ID}>
+    <View
+      style={{ gap: compact ? theme.spacing.sm : theme.spacing.md }}
+      onLayout={onLayout}
+      nativeID={CHALLENGE_ROOT_ID}>
       {showTimer ? <Countdown ms={limit} stopped={locked} /> : null}
       <Appear>
         {expression ? (
@@ -211,7 +221,7 @@ export function MathSprint({
           surfaceStyle(theme, { tint, selected: true }),
           styles.answer,
           {
-            minHeight: theme.touchTarget + 16,
+            minHeight: compact ? theme.touchTarget : theme.touchTarget + 16,
             borderRadius: theme.radius.md,
             backgroundColor: result ? (result.isCorrect ? c.successSoft : c.dangerSoft) : c.surface,
           },
@@ -264,7 +274,7 @@ export function MathSprint({
           <Button
             title={t('challenge.check')}
             icon="checkmark-circle-outline"
-            size="lg"
+            size={compact ? 'md' : 'lg'}
             disabled={locked || !ready}
             loading={!!pending && !result}
             onPress={submit}

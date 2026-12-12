@@ -3,7 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import type { SudokuPayload, SudokuResponse } from '@/api/types';
+import {
+  BoardGameLayout,
+  BoardHeader,
+  BoardViewport,
+  CollapsiblePad,
+  HowToPlay,
+  MIN_TAP_CELL,
+  NO_SCROLL,
+  PinnedActionBar,
+  fitBoard,
+  padHeight,
+  useBoardFrame,
+} from '@/challenges/board';
 import { draftKey, useChallengeDraft } from '@/challenges/drafts';
+import { MIN_TOUCH } from '@/challenges/fit';
 import { PadKey } from '@/challenges/PadKey';
 import type { ChallengeComponentProps } from '@/challenges/registry';
 import {
@@ -19,7 +33,6 @@ import {
 } from '@/challenges/sudoku/logic';
 import { useCellFont } from '@/challenges/useCellFont';
 import { useFitToHeight } from '@/challenges/useFitToHeight';
-import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { useRenderCount } from '@/challenges/useRenderCount';
 import { CHALLENGE_ROOT_ID, useWebKeys } from '@/challenges/useWebKeys';
 import { Button, Chip, PressableScale, Text, useTheme, withAlpha } from '@/ui';
@@ -82,7 +95,6 @@ export function Sudoku({
   const [selected, setSelected] = useState<number | null>(null);
   const [notesMode, setNotesMode] = useState(false);
   const [showMine, setShowMine] = useState(false);
-  const [width, onLayout] = useMeasuredWidth();
 
   // Scored: the draft is no longer needed (the screen shows the submitted grid).
   useEffect(() => {
@@ -178,12 +190,50 @@ export function Sudoku({
     return false;
   }, !locked);
 
-  // Layout: square cells from the measured width, capped so a 4×4 doesn't get huge, and fitted
-  // to the window height in landscape (iPad sideways).
-  const cell = useFitToHeight(
-    width ? Math.floor(Math.min((width - OUTER * 2) / size, theme.touchTarget * 1.5)) : 0,
-    size,
+  // Layout: the board keeps its width-based cells (capped so a 4×4 doesn't get huge) and the
+  // whole game fits the height the play screen measured: the number pad folds to one row first,
+  // then the cells shrink (never below the 36 pt tap floor), then the board scrolls inside its
+  // viewport. Without a measured height (dev galleries) the landscape fit applies, as before.
+  const frame = useBoardFrame();
+  const width = frame.width;
+  const gap = frame.compact ? Math.max(3, theme.spacing.xxs + 2) : theme.spacing.xs;
+  const byWidth = width
+    ? Math.floor(Math.min((width - OUTER * 2) / size, theme.touchTarget * 1.5))
+    : 0;
+  const landscapeCell = useFitToHeight(byWidth, size);
+  // Pad: full = one row when keys stay comfortably big, otherwise two rows; compact = one row.
+  const oneRowKey = (width - gap * (size - 1)) / size;
+  const fullPerRow = oneRowKey >= theme.touchTarget * 0.8 ? size : Math.ceil(size / 2);
+  const keyWidthFor = (perRow: number) =>
+    Math.floor(Math.min((width - gap * (perRow - 1)) / perRow, theme.touchTarget * 1.4));
+  const fullKeyHeight = Math.max(
+    theme.touchTarget,
+    Math.min(keyWidthFor(fullPerRow), theme.touchTarget * 1.2),
   );
+  const compactKeyHeight = Math.max(MIN_TOUCH, Math.round(theme.touchTarget * 0.8));
+  const fit = fitBoard({
+    available: frame.available,
+    width,
+    cols: size,
+    rows: size,
+    extraWidth: OUTER * 2,
+    extraHeight: OUTER * 2,
+    reserved: frame.reserved,
+    pad: result
+      ? undefined
+      : {
+          full: padHeight(Math.ceil(size / fullPerRow), fullKeyHeight, gap),
+          compact: padHeight(1, compactKeyHeight, gap),
+        },
+    minCell: MIN_TAP_CELL,
+    maxCell: theme.touchTarget * 1.5,
+  });
+  const measured = frame.available > 0;
+  const cell = width ? (measured ? fit.cell : landscapeCell) : 0;
+  const compactPad = measured && fit.padMode === 'compact';
+  const perRow = compactPad ? size : fullPerRow;
+  const keyWidth = keyWidthFor(perRow);
+  const keyHeight = compactPad ? compactKeyHeight : fullKeyHeight;
   const gridSize = cell * size + OUTER * 2;
   const thin = StyleSheet.hairlineWidth > 0.5 ? 1 : StyleSheet.hairlineWidth * 2;
   const thick = 2;
@@ -193,185 +243,216 @@ export function Sudoku({
   // Playful's primary (coral) is too close to its danger red for digits: use the blue there.
   const entered = theme.vibe === 'kid' ? c.secondary : c.primary;
 
-  // Pad: one row when keys stay comfortably big, otherwise two rows.
-  const gap = theme.spacing.xs;
-  const oneRowKey = (width - gap * (size - 1)) / size;
-  const perRow = oneRowKey >= theme.touchTarget * 0.8 ? size : Math.ceil(size / 2);
-  const keyWidth = Math.floor(
-    Math.min((width - gap * (perRow - 1)) / perRow, theme.touchTarget * 1.4),
-  );
-
+  // Small phones: only the clash warning (the how-to sheet explains the rest, and Check lights
+  // up once the grid is full), so the board keeps its room.
   const statusText = result
     ? null
     : conflicts.size > 0
       ? t('challenge.sudoku.clash')
-      : full
-        ? t('challenge.sudoku.ready')
-        : t('challenge.sudoku.fillAll');
+      : frame.compact
+        ? null
+        : full
+          ? t('challenge.sudoku.ready')
+          : t('challenge.sudoku.fillAll');
+
+  const board =
+    cell > 0 ? (
+      <View
+        accessibilityLabel={t('challenge.sudoku.title', { size })}
+        style={[
+          styles.grid,
+          {
+            width: gridSize,
+            borderWidth: OUTER,
+            borderColor: result
+              ? result.isCorrect
+                ? c.success
+                : c.danger
+              : theme.key === 'classic'
+                ? c.text
+                : c.borderStrong,
+            borderRadius: theme.key === 'classic' ? theme.radius.sm : theme.radius.md,
+            backgroundColor: c.surface,
+          },
+        ]}>
+        {Array.from({ length: size }, (_, r) => (
+          <View key={r} style={styles.row}>
+            {Array.from({ length: size }, (_, col) => {
+              const i = r * size + col;
+              const value = shown[i];
+              const given = givens[i] > 0;
+              const conflict = conflicts.has(i);
+              const isSelected = selected === i && !locked;
+              const fixed = !!(showSolution && solutionValues && values[i] !== solutionValues[i]);
+              const peer = selected !== null && !locked && isPeer(i, selected, size, box);
+              const sameDigit = !locked && selectedValue > 0 && values[i] === selectedValue;
+              const bg = fixed
+                ? c.successSoft
+                : isSelected
+                  ? withAlpha(c.primary, 0.3)
+                  : conflict
+                    ? c.dangerSoft
+                    : sameDigit
+                      ? withAlpha(c.primary, 0.18)
+                      : peer
+                        ? withAlpha(c.primary, 0.07)
+                        : given
+                          ? c.surfaceAlt
+                          : c.surface;
+              const color = fixed ? c.success : conflict ? c.danger : given ? c.text : entered;
+              const notes = !value && !result ? draft.notes[i] : 0;
+              const label = t('challenge.sudoku.cell', {
+                row: r + 1,
+                col: col + 1,
+                value: value ? String(value) : t('challenge.sudoku.empty'),
+              });
+              return (
+                <SudokuCell
+                  key={col}
+                  index={i}
+                  value={value}
+                  given={given}
+                  notes={notes}
+                  wrongDigit={fixed ? values[i] : 0}
+                  background={bg}
+                  color={color}
+                  selected={isSelected}
+                  locked={locked}
+                  label={given ? `${label}, ${t('challenge.sudoku.given')}` : label}
+                  cell={cell}
+                  digitSize={digitSize}
+                  borderColor={c.border}
+                  rightColor={(col + 1) % box[1] === 0 ? c.borderStrong : c.border}
+                  bottomColor={(r + 1) % box[0] === 0 ? c.borderStrong : c.border}
+                  rightWidth={col === size - 1 ? 0 : (col + 1) % box[1] === 0 ? thick : thin}
+                  bottomWidth={r === size - 1 ? 0 : (r + 1) % box[0] === 0 ? thick : thin}
+                  size={size}
+                  box={box}
+                  onSelect={setSelected}
+                />
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    ) : null;
+
+  const digitKeys = (
+    <View style={[styles.wrap, styles.center, { gap }]}>
+      {Array.from({ length: size }, (_, k) => k + 1).map((d) => (
+        <PadKey
+          key={d}
+          label={String(d)}
+          width={keyWidth}
+          height={keyHeight}
+          tone={counts[d] >= size ? 'faded' : 'default'}
+          disabled={locked || selected === null || givens[selected] > 0}
+          onPress={() => input(d)}
+          accessibilityLabel={notesMode ? t('challenge.sudoku.noteDigit', { digit: d }) : String(d)}
+        />
+      ))}
+    </View>
+  );
+
+  const toolKey = Math.max(MIN_TOUCH, Math.min(theme.touchTarget, 52));
+  const playing = !result && width > 0;
 
   return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout} nativeID={CHALLENGE_ROOT_ID}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        <Text variant="title" accessibilityRole="header">
-          {t('challenge.sudoku.title', { size })}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {t('challenge.sudoku.rules', { size })}
-        </Text>
-      </View>
-
-      {cell > 0 ? (
-        <View
-          accessibilityLabel={t('challenge.sudoku.title', { size })}
-          style={[
-            styles.grid,
-            {
-              width: gridSize,
-              borderWidth: OUTER,
-              borderColor: result
-                ? result.isCorrect
-                  ? c.success
-                  : c.danger
-                : theme.key === 'classic'
-                  ? c.text
-                  : c.borderStrong,
-              borderRadius: theme.key === 'classic' ? theme.radius.sm : theme.radius.md,
-              backgroundColor: c.surface,
-            },
-          ]}>
-          {Array.from({ length: size }, (_, r) => (
-            <View key={r} style={styles.row}>
-              {Array.from({ length: size }, (_, col) => {
-                const i = r * size + col;
-                const value = shown[i];
-                const given = givens[i] > 0;
-                const conflict = conflicts.has(i);
-                const isSelected = selected === i && !locked;
-                const fixed = !!(showSolution && solutionValues && values[i] !== solutionValues[i]);
-                const peer = selected !== null && !locked && isPeer(i, selected, size, box);
-                const sameDigit = !locked && selectedValue > 0 && values[i] === selectedValue;
-                const bg = fixed
-                  ? c.successSoft
-                  : isSelected
-                    ? withAlpha(c.primary, 0.3)
-                    : conflict
-                      ? c.dangerSoft
-                      : sameDigit
-                        ? withAlpha(c.primary, 0.18)
-                        : peer
-                          ? withAlpha(c.primary, 0.07)
-                          : given
-                            ? c.surfaceAlt
-                            : c.surface;
-                const color = fixed ? c.success : conflict ? c.danger : given ? c.text : entered;
-                const notes = !value && !result ? draft.notes[i] : 0;
-                const label = t('challenge.sudoku.cell', {
-                  row: r + 1,
-                  col: col + 1,
-                  value: value ? String(value) : t('challenge.sudoku.empty'),
-                });
-                return (
-                  <SudokuCell
-                    key={col}
-                    index={i}
-                    value={value}
-                    given={given}
-                    notes={notes}
-                    wrongDigit={fixed ? values[i] : 0}
-                    background={bg}
-                    color={color}
-                    selected={isSelected}
-                    locked={locked}
-                    label={given ? `${label}, ${t('challenge.sudoku.given')}` : label}
-                    cell={cell}
-                    digitSize={digitSize}
-                    borderColor={c.border}
-                    rightColor={(col + 1) % box[1] === 0 ? c.borderStrong : c.border}
-                    bottomColor={(r + 1) % box[0] === 0 ? c.borderStrong : c.border}
-                    rightWidth={col === size - 1 ? 0 : (col + 1) % box[1] === 0 ? thick : thin}
-                    bottomWidth={r === size - 1 ? 0 : (r + 1) % box[0] === 0 ? thick : thin}
-                    size={size}
-                    box={box}
-                    onSelect={setSelected}
-                  />
-                );
-              })}
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {solutionValues ? (
-        <View style={{ gap: theme.spacing.xs }}>
-          <Text variant="caption" tone="muted">
-            {showMine ? t('challenge.sudoku.mineHint') : t('challenge.sudoku.solutionHint')}
-          </Text>
-          <View style={[styles.wrap, { gap: theme.spacing.xs }]}>
-            <Chip
-              label={t('challenge.sudoku.showSolution')}
-              selected={!showMine}
-              onPress={() => setShowMine(false)}
-            />
-            <Chip
-              label={t('challenge.sudoku.showMine')}
-              selected={showMine}
-              onPress={() => setShowMine(true)}
-            />
-          </View>
-        </View>
-      ) : null}
-
-      {!result && width > 0 ? (
-        <>
-          <View style={[styles.wrap, styles.center, { gap }]}>
-            {Array.from({ length: size }, (_, k) => k + 1).map((d) => (
-              <PadKey
-                key={d}
-                label={String(d)}
-                width={keyWidth}
-                height={Math.max(theme.touchTarget, Math.min(keyWidth, theme.touchTarget * 1.2))}
-                tone={counts[d] >= size ? 'faded' : 'default'}
-                disabled={locked || selected === null || givens[selected] > 0}
-                onPress={() => input(d)}
-                accessibilityLabel={
-                  notesMode ? t('challenge.sudoku.noteDigit', { digit: d }) : String(d)
-                }
+    <BoardGameLayout
+      frame={frame}
+      nativeID={CHALLENGE_ROOT_ID}
+      pinned={!result}
+      header={
+        <BoardHeader
+          title={t('challenge.sudoku.title', { size })}
+          // Small phones: the rules move into the How-to-play sheet (the chip on the right).
+          caption={frame.compact && !result ? null : t('challenge.sudoku.rules', { size })}
+          right={
+            frame.compact ? (
+              <HowToPlay
+                game="sudoku"
+                hidden={!!result}
+                steps={[
+                  { icon: 'hand-left-outline', text: t('challenge.sudoku.how1') },
+                  { icon: 'grid-outline', text: t('challenge.sudoku.rules', { size }) },
+                  { icon: 'pencil', text: t('challenge.sudoku.how3') },
+                ]}
               />
-            ))}
+            ) : null
+          }
+        />
+      }
+      board={<BoardViewport fit={measured ? fit : NO_SCROLL}>{board}</BoardViewport>}
+      input={
+        solutionValues ? (
+          <View style={{ gap: theme.spacing.xs }}>
+            <Text variant="caption" tone="muted">
+              {showMine ? t('challenge.sudoku.mineHint') : t('challenge.sudoku.solutionHint')}
+            </Text>
+            <View style={[styles.wrap, { gap: theme.spacing.xs }]}>
+              <Chip
+                label={t('challenge.sudoku.showSolution')}
+                selected={!showMine}
+                onPress={() => setShowMine(false)}
+              />
+              <Chip
+                label={t('challenge.sudoku.showMine')}
+                selected={showMine}
+                onPress={() => setShowMine(true)}
+              />
+            </View>
           </View>
-          <View style={[styles.wrap, styles.center, { gap: theme.spacing.sm }]}>
-            <Chip
-              label={notesMode ? t('challenge.sudoku.notesOn') : t('challenge.sudoku.notesOff')}
+        ) : playing ? (
+          <CollapsiblePad folded={compactPad} compactContent={digitKeys}>
+            {digitKeys}
+          </CollapsiblePad>
+        ) : null
+      }
+      status={
+        playing && statusText ? (
+          <Text
+            variant="caption"
+            tone={conflicts.size > 0 ? 'danger' : 'muted'}
+            align="center"
+            accessibilityLiveRegion="polite">
+            {statusText}
+          </Text>
+        ) : null
+      }
+      actions={
+        playing ? (
+          <PinnedActionBar>
+            <PadKey
               icon="pencil"
-              selected={notesMode}
+              width={toolKey}
+              height={toolKey}
+              tone={notesMode ? 'active' : 'default'}
+              accessibilityLabel={
+                notesMode ? t('challenge.sudoku.notesOn') : t('challenge.sudoku.notesOff')
+              }
               onPress={() => setNotesMode((m) => !m)}
             />
-            <Chip
-              label={t('challenge.sudoku.erase')}
+            <PadKey
               icon="backspace-outline"
+              width={toolKey}
+              height={toolKey}
+              disabled={locked}
+              accessibilityLabel={t('challenge.sudoku.erase')}
               onPress={() => input(0)}
             />
-          </View>
-          {statusText ? (
-            <Text
-              variant="caption"
-              tone={conflicts.size > 0 ? 'danger' : 'muted'}
-              align="center"
-              accessibilityLiveRegion="polite">
-              {statusText}
-            </Text>
-          ) : null}
-          <Button
-            title={t('challenge.check')}
-            icon="checkmark-circle-outline"
-            size="lg"
-            disabled={locked || !full}
-            loading={!!pending && !result}
-            onPress={submit}
-          />
-        </>
-      ) : null}
-    </View>
+            <Button
+              title={t('challenge.check')}
+              icon="checkmark-circle-outline"
+              size={frame.compact ? 'md' : 'lg'}
+              disabled={locked || !full}
+              loading={!!pending && !result}
+              onPress={submit}
+              style={styles.flex}
+            />
+          </PinnedActionBar>
+        ) : null
+      }
+    />
   );
 }
 
@@ -516,6 +597,7 @@ const styles = StyleSheet.create({
   cell: { alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   center: { justifyContent: 'center' },
+  flex: { flex: 1 },
   notes: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center' },
   wrongMark: { position: 'absolute', top: 1, left: 3, textDecorationLine: 'line-through' },
 });

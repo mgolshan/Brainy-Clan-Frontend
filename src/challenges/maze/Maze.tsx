@@ -1,13 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  AccessibilityInfo,
-  Platform,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-  type ViewStyle,
-} from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -18,8 +11,17 @@ import Animated, {
 import Svg, { Circle, G, Line, Path, Polygon, Polyline, Rect, SvgXml } from 'react-native-svg';
 
 import type { GridCell, MazePayload, MazeResponse } from '@/api/types';
+import {
+  BoardGameLayout,
+  BoardHeader,
+  CollapsiblePad,
+  HowToPlay,
+  PinnedActionBar,
+  fitBoard,
+  useBoardFrame,
+} from '@/challenges/board';
 import { draftKey, useChallengeDraft } from '@/challenges/drafts';
-import { HowToPlay } from '@/challenges/HowToPlay';
+import { MAZE_MIN_CELL, arrowRowKey, panOffset } from '@/challenges/maze/fit';
 import {
   cellKey,
   collectedStars,
@@ -50,14 +52,12 @@ import {
   Icon,
   PressableScale,
   Text,
-  fitCellToHeight,
   useTheme,
   useUiSound,
   withAlpha,
   type IconName,
 } from '@/ui';
 import { clanSvg } from '@/ui/avatars';
-import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 
 interface Draft {
   path: GridCell[];
@@ -68,6 +68,8 @@ const PAD = 4;
 /** Pause on the goal before the path is sent, so the arrival can be seen. */
 const FINISH_MS = 650;
 const STEP_MS = 90;
+/** Rows a panning board always shows (else following the walker is a peephole). */
+const MIN_VIEW_ROWS = 8;
 
 const webNoSelect =
   Platform.OS === 'web'
@@ -132,8 +134,7 @@ export function Maze({
     initial,
     isDraft,
   );
-  const [width, onLayout] = useMeasuredWidth();
-  const win = useWindowDimensions();
+  const frame = useBoardFrame();
   const [announce, setAnnounce] = useState<string | null>(null);
   const [pop, setPop] = useState<{ cell: GridCell; n: number } | null>(null);
 
@@ -251,26 +252,35 @@ export function Maze({
     return () => clearTimeout(timer);
   }, [solved, submitted, disabled, send]);
 
-  // --- layout: square cells from the width, fitted to the height in landscape (iPad, desktop).
-  const byWidth = width
-    ? Math.min(Math.floor((width - PAD * 2) / cols), Math.round(theme.touchTarget * 1.4))
-    : 0;
-  const cell = width
-    ? fitCellToHeight({
-        cell: byWidth,
-        count: rows,
-        windowWidth: win.width,
-        windowHeight: win.height,
-        reservedHeight: theme.touchTarget * 5 + 230,
-        minCell: 16,
-      })
-    : 0;
+  // --- layout: square cells fitted to the width and to the height the play screen leaves the
+  // board (the arrow pad folds to one row first); at the floor the board pans with the walker.
+  const padSize = Math.round(theme.touchTarget * 1.05);
+  const rowKey = arrowRowKey(frame.width, theme.touchTarget, theme.spacing.sm);
+  const fit = fitBoard({
+    available: frame.available,
+    width: frame.width,
+    cols,
+    rows,
+    extraWidth: PAD * 2,
+    extraHeight: PAD * 2,
+    reserved: frame.reserved,
+    pad: { full: padSize * 3, compact: rowKey },
+    minCell: MAZE_MIN_CELL,
+    maxCell: Math.round(theme.touchTarget * 1.4),
+  });
+  const cell = frame.width > 0 ? fit.cell : 0;
   const boardW = cell * cols + PAD * 2;
   const boardH = cell * rows + PAD * 2;
+  const viewW = Math.min(boardW, frame.width);
+  // A panning viewport shows at least ~8 rows; below that the page scrolls (very large text).
+  const viewH = Math.min(boardH, Math.max(fit.viewportHeight, cell * MIN_VIEW_ROWS + PAD * 2));
+  const offX = panOffset(viewW, boardW, (here[1] + 0.5) * cell + PAD);
+  const offY = panOffset(viewH, boardH, (here[0] + 0.5) * cell + PAD);
 
+  // Gesture points are on the viewport: add the pan offset to get board coordinates.
   const cellAt = (x: number, y: number): GridCell => [
-    Math.min(rows - 1, Math.max(0, Math.floor((y - PAD) / (cell || 1)))),
-    Math.min(cols - 1, Math.max(0, Math.floor((x - PAD) / (cell || 1)))),
+    Math.min(rows - 1, Math.max(0, Math.floor((y + offY - PAD) / (cell || 1)))),
+    Math.min(cols - 1, Math.max(0, Math.floor((x + offX - PAD) / (cell || 1)))),
   ];
 
   // Drawing starts on (or next to) the avatar; a drag anywhere else is a swipe.
@@ -337,71 +347,49 @@ export function Maze({
         : (announce ?? (total ? t('challenge.maze.goalStars') : t('challenge.maze.goal')));
 
   const canGo = (dir: Direction) => !locked && neighbour(payload, here, dir) !== null;
-  const padSize = Math.round(theme.touchTarget * 1.05);
 
-  return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout} nativeID={CHALLENGE_ROOT_ID}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        <Text variant="title" accessibilityRole="header">
-          {t('challenge.maze.title', { rows, cols })}
-        </Text>
-        {!result ? (
-          <Text variant="caption" tone="muted">
-            {total ? t('challenge.maze.rulesStars') : t('challenge.maze.rules')}
-          </Text>
-        ) : null}
-      </View>
+  const restart = () => {
+    if (!locked) setDraft(initial);
+  };
+  const giveUp = () => {
+    if (!locked) send();
+  };
+  const crossDirs: Direction[] = ['up', 'left', 'right', 'down'];
+  const rowDirs: Direction[] = ['left', 'up', 'down', 'right'];
 
-      <HowToPlay
-        game="maze"
-        hidden={!!result}
-        steps={[
-          { icon: 'flag-outline', text: t('challenge.maze.how1') },
-          { icon: 'star-outline', text: t('challenge.maze.how2') },
-          { icon: 'finger-print-outline', text: t('challenge.maze.how3') },
-        ]}
-      />
-
-      {total > 0 ? (
-        <View style={styles.counters}>
-          <Badge
-            label={t('challenge.maze.stars', { got: starCount, total })}
-            tone={starCount === total ? 'success' : 'accent'}
-            icon="star"
-          />
-        </View>
-      ) : null}
-
-      {result?.isCorrect ? (
-        <View style={styles.centerRow}>
-          <Celebration size={72} avatar={avatarKey} />
-        </View>
-      ) : null}
-
-      {cell > 0 ? (
-        <View style={styles.centerRow}>
-          <GestureDetector gesture={gesture}>
+  const board =
+    cell > 0 ? (
+      <View style={styles.centerRow}>
+        <GestureDetector gesture={gesture}>
+          <View
+            accessible
+            accessibilityLabel={t('challenge.maze.boardLabel', {
+              rows,
+              cols,
+              row: here[0] + 1,
+              col: here[1] + 1,
+              goalRow: goal[0] + 1,
+              goalCol: goal[1] + 1,
+            })}
+            style={[
+              webNoSelect,
+              styles.viewport,
+              {
+                width: viewW,
+                height: viewH,
+                borderRadius: theme.radius.md,
+                backgroundColor: c.surface,
+                borderWidth: result ? 3 : 0,
+                borderColor: result ? (result.isCorrect ? c.success : c.danger) : undefined,
+              },
+            ]}>
+            {/* The board; moved inside the viewport when it pans with the walker. */}
             <View
-              accessible
-              accessibilityLabel={t('challenge.maze.boardLabel', {
-                rows,
-                cols,
-                row: here[0] + 1,
-                col: here[1] + 1,
-                goalRow: goal[0] + 1,
-                goalCol: goal[1] + 1,
-              })}
-              style={[
-                webNoSelect,
-                {
-                  width: boardW,
-                  height: boardH,
-                  borderRadius: theme.radius.md,
-                  backgroundColor: c.surface,
-                  borderWidth: result ? 3 : 0,
-                  borderColor: result ? (result.isCorrect ? c.success : c.danger) : undefined,
-                },
-              ]}>
+              style={{
+                width: boardW,
+                height: boardH,
+                transform: [{ translateX: -offX }, { translateY: -offY }],
+              }}>
               <Svg width={boardW} height={boardH}>
                 {/* Start and goal squares. */}
                 <Rect
@@ -489,72 +477,134 @@ export function Maze({
               ) : null}
               <Walker avatar={avatarKey} cell={cell} row={here[0]} col={here[1]} />
             </View>
-          </GestureDetector>
-        </View>
-      ) : null}
+          </View>
+        </GestureDetector>
+      </View>
+    ) : (
+      <View />
+    );
 
-      <Text
-        variant="caption"
-        align="center"
-        tone={
-          result
-            ? result.isCorrect
-              ? 'success'
-              : 'danger'
-            : atGoal && starCount < total
-              ? 'warning'
-              : 'muted'
-        }
-        accessibilityLiveRegion="polite">
-        {statusText}
-      </Text>
-
-      {!result && cell > 0 ? (
-        <View style={{ gap: theme.spacing.sm }}>
-          {/* Arrow pad (also the screen-reader and switch-control way to play). */}
-          <View style={[styles.pad, { width: padSize * 3, height: padSize * 3 }]}>
-            {(['up', 'left', 'right', 'down'] as Direction[]).map((dir) => (
-              <ArrowKey
-                key={dir}
-                dir={dir}
-                size={padSize}
-                label={t(`challenge.maze.move.${dir}`)}
-                disabled={!canGo(dir)}
-                onPress={step}
+  return (
+    <BoardGameLayout
+      frame={frame}
+      nativeID={CHALLENGE_ROOT_ID}
+      header={
+        <View style={{ gap: frame.gap }}>
+          <BoardHeader
+            title={t('challenge.maze.title', { rows, cols })}
+            // Small phones: the status line and the How-to chip carry the rules.
+            caption={
+              result || frame.compact
+                ? null
+                : total
+                  ? t('challenge.maze.rulesStars')
+                  : t('challenge.maze.rules')
+            }
+            right={
+              <HowToPlay
+                game="maze"
+                hidden={!!result}
+                steps={[
+                  { icon: 'flag-outline', text: t('challenge.maze.how1') },
+                  { icon: 'star-outline', text: t('challenge.maze.how2') },
+                  { icon: 'finger-print-outline', text: t('challenge.maze.how3') },
+                ]}
               />
-            ))}
-          </View>
-          <View style={[styles.controls, { gap: theme.spacing.sm }]}>
-            <Chip
-              label={t('challenge.maze.restart')}
-              icon="refresh"
-              onPress={() => {
-                if (!locked) setDraft(initial);
-              }}
-            />
-            <Chip
-              label={t('challenge.maze.giveUp')}
-              icon="help-buoy-outline"
-              onPress={() => {
-                if (!locked) send();
-              }}
-            />
-          </View>
+            }
+          />
+          {result?.isCorrect ? (
+            <View style={styles.centerRow}>
+              <Celebration size={72} avatar={avatarKey} />
+            </View>
+          ) : null}
         </View>
-      ) : null}
-
-      {/* Sent automatically; the button only matters when sending failed (try again). */}
-      {solved && !result ? (
-        <Button
-          title={t('challenge.check')}
-          icon="checkmark-circle-outline"
-          size="lg"
-          disabled={!!disabled || !!pending}
-          loading={!!pending}
-          onPress={send}
-        />
-      ) : null}
-    </View>
+      }
+      board={board}
+      input={
+        !result && cell > 0 ? (
+          // Arrow pad (also the screen-reader and switch-control way to play): a 3×3 cross, or
+          // one row of four keys when the board needs the height.
+          <CollapsiblePad
+            folded={fit.padMode === 'compact'}
+            compactContent={
+              <View style={[styles.arrowRow, { gap: theme.spacing.sm }]}>
+                {rowDirs.map((dir) => (
+                  <ArrowKey
+                    key={dir}
+                    dir={dir}
+                    size={rowKey}
+                    inline
+                    label={t(`challenge.maze.move.${dir}`)}
+                    disabled={!canGo(dir)}
+                    onPress={step}
+                  />
+                ))}
+              </View>
+            }>
+            <View style={[styles.pad, { width: padSize * 3, height: padSize * 3 }]}>
+              {crossDirs.map((dir) => (
+                <ArrowKey
+                  key={dir}
+                  dir={dir}
+                  size={padSize}
+                  label={t(`challenge.maze.move.${dir}`)}
+                  disabled={!canGo(dir)}
+                  onPress={step}
+                />
+              ))}
+            </View>
+          </CollapsiblePad>
+        ) : undefined
+      }
+      status={
+        <View style={[styles.status, { gap: theme.spacing.xs }]}>
+          {total > 0 ? (
+            <Badge
+              label={t('challenge.maze.stars', { got: starCount, total })}
+              tone={starCount === total ? 'success' : 'accent'}
+              icon="star"
+            />
+          ) : null}
+          <Text
+            variant="caption"
+            align="center"
+            style={styles.statusText}
+            tone={
+              result
+                ? result.isCorrect
+                  ? 'success'
+                  : 'danger'
+                : atGoal && starCount < total
+                  ? 'warning'
+                  : 'muted'
+            }
+            accessibilityLiveRegion="polite">
+            {statusText}
+          </Text>
+        </View>
+      }
+      actions={
+        // Sent automatically when solved; Check only matters when sending failed (try again).
+        solved && !result ? (
+          <PinnedActionBar>
+            <Button
+              title={t('challenge.check')}
+              icon="checkmark-circle-outline"
+              size={frame.compact ? 'md' : 'lg'}
+              disabled={!!disabled || !!pending}
+              loading={!!pending}
+              onPress={send}
+              style={styles.flex}
+            />
+          </PinnedActionBar>
+        ) : !result && cell > 0 ? (
+          <View style={[styles.controls, { gap: theme.spacing.sm }]}>
+            <Chip label={t('challenge.maze.restart')} icon="refresh" onPress={restart} />
+            <Chip label={t('challenge.maze.giveUp')} icon="help-buoy-outline" onPress={giveUp} />
+          </View>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -644,12 +694,15 @@ function StarPop({ x, y, size }: { x: number; y: number; size: number }) {
 function ArrowKey({
   dir,
   size,
+  inline,
   label,
   disabled,
   onPress,
 }: {
   dir: Direction;
   size: number;
+  /** In a row (compact pad) instead of the 3×3 cross. */
+  inline?: boolean;
   label: string;
   disabled: boolean;
   onPress: (dir: Direction) => void;
@@ -672,11 +725,10 @@ function ArrowKey({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={[
-        styles.arrow,
-        pos[dir],
+        inline ? styles.arrowInline : [styles.arrow, pos[dir]],
         {
-          width: size - 4,
-          height: size - 4,
+          width: inline ? size : size - 4,
+          height: inline ? size : size - 4,
           borderRadius: theme.key === 'classic' ? theme.radius.sm : theme.radius.md,
           backgroundColor: disabled ? c.surfaceAlt : c.primary,
           borderColor: disabled ? c.border : c.primaryPressed,
@@ -695,7 +747,6 @@ function ArrowKey({
 }
 
 const styles = StyleSheet.create({
-  counters: { flexDirection: 'row', justifyContent: 'center' },
   centerRow: { flexDirection: 'row', justifyContent: 'center' },
   walker: {
     position: 'absolute',
@@ -714,4 +765,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   arrow: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  arrowInline: { alignItems: 'center', justifyContent: 'center' },
+  arrowRow: { flexDirection: 'row', justifyContent: 'center' },
+  viewport: { overflow: 'hidden' },
+  status: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusText: { flexShrink: 1 },
+  flex: { flex: 1 },
 });

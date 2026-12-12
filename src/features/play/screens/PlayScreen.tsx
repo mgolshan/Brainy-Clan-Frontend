@@ -52,10 +52,13 @@ export function PlayHeader({
   session,
   inRedemption,
   redemption,
+  points,
 }: {
   session: PlaySession;
   inRedemption: boolean;
   redemption: { answered: number; total: number };
+  /** Points the current question is worth: a "+N" sticker in the caption row when > 1. */
+  points?: number;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -125,6 +128,12 @@ export function PlayHeader({
               ? warmupCaption
               : t(progress.key, progress.options)}
         </Text>
+        {(points ?? 1) > 1 ? (
+          // In the header (not a row of its own in the question card): saves height on phones.
+          <View accessible accessibilityLabel={t('play.worth', { count: points })}>
+            <Badge label={`+${points}`} tone="accent" icon="star" sticker />
+          </View>
+        ) : null}
         {theme.key === 'classic' && !inRedemption && !warmup ? (
           <Text variant="caption" tone="muted">
             {t('play.livesLeft', {
@@ -377,6 +386,7 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
   const definition = currentItem ? getChallenge(currentItem.type) : undefined;
   const Challenge = definition?.component;
   const showHeader = phase === 'question' || phase === 'feedback' || phase === 'waitingOffline';
+  const fills = !!definition?.fills && phase === 'question';
 
   return (
     <Screen
@@ -391,6 +401,7 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
           session={session}
           inRedemption={play.inRedemption}
           redemption={play.redemptionProgress}
+          points={phase === 'question' || phase === 'feedback' ? currentItem?.points : undefined}
         />
       ) : null}
 
@@ -409,31 +420,27 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
         <Card
           padding={definition?.wide ? 'xs' : cardPaddingFor(fitting.fit.compact, fitting.fit.level)}
           key={currentItem.id}
-          style={{ gap: theme.spacing.sm }}>
-          {(currentItem.points ?? 1) > 1 ? (
-            <View
-              style={styles.worth}
-              accessible
-              accessibilityLabel={t('play.worth', { count: currentItem.points })}>
-              <Badge label={`+${currentItem.points}`} tone="accent" icon="star" sticker />
-            </View>
-          ) : null}
+          // Board games fill the screen height while playing (their Check sits at the bottom).
+          style={[{ gap: theme.spacing.sm }, fills ? styles.grow : null]}>
           <PlayFitProvider value={fitting.fit}>
-            <Challenge
-              item={currentItem}
-              avatar={avatar}
-              onSubmit={(response) => void play.submit(response)}
-              pending={play.pending?.itemId === currentItem.id ? play.pending.response : null}
-              result={
-                feedback && feedback.itemId === currentItem.id
-                  ? {
-                      isCorrect: feedback.result.is_correct,
-                      correctResponse: feedback.result.correct_response,
-                      submitted: feedback.response,
-                    }
-                  : null
-              }
-            />
+            {/* Measured: board games fit into the height left for the challenge. */}
+            <View onLayout={fitting.onChallengeLayout} style={fills ? styles.grow : null}>
+              <Challenge
+                item={currentItem}
+                avatar={avatar}
+                onSubmit={(response) => void play.submit(response)}
+                pending={play.pending?.itemId === currentItem.id ? play.pending.response : null}
+                result={
+                  feedback && feedback.itemId === currentItem.id
+                    ? {
+                        isCorrect: feedback.result.is_correct,
+                        correctResponse: feedback.result.correct_response,
+                        submitted: feedback.response,
+                      }
+                    : null
+                }
+              />
+            </View>
           </PlayFitProvider>
         </Card>
       ) : null}
@@ -553,6 +560,17 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
 
       {again.error ? <Text tone="danger">{errorMessage(again.error, t)}</Text> : null}
 
+      {phase === 'question' ? (
+        // Free space below the content: board games may grow into it (see usePlayScreenFit).
+        <View
+          onLayout={fitting.onSlackLayout}
+          style={{
+            flexGrow: fills ? 0 : 1,
+            marginTop: -(fitting.fit.compact ? theme.spacing.sm : theme.spacing.md),
+          }}
+        />
+      ) : null}
+
       {phase === 'completed' && !isWarmup(session) ? <Confetti /> : null}
     </Screen>
   );
@@ -560,6 +578,7 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  grow: { flexGrow: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   close: { alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center' },
@@ -569,5 +588,4 @@ const styles = StyleSheet.create({
   goals: { alignSelf: 'stretch', gap: 6 },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bigEmoji: { fontSize: 52 },
-  worth: { flexDirection: 'row', justifyContent: 'flex-end' },
 });

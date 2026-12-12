@@ -546,6 +546,64 @@ themes (light/dark).
 
 ## Log
 
+### 2026-12-12 Board games fit small phones: shared board layout + grid games (app)
+
+- Shared pieces in `src/challenges/board/` (README there): `fitBoard` (pure, tested: full pad at
+  the width-based cell → compact pad with the largest cell ≥ 36 pt → board scrolls inside the
+  remaining height; a slit of a viewport is never used, then the page scrolls), `useBoardFrame` +
+  `BoardGameLayout` (header / board / input / status / actions; measures its fixed parts),
+  `BoardViewport`, `CollapsiblePad`, `PinnedActionBar`, `BoardHeader`, and the compact
+  `HowToPlay`: a small chip that opens the steps in a bottom sheet (opens by itself the first
+  time, dismissal kept in the same `brainyclan.seen-hints` store; `@/challenges/HowToPlay`
+  re-exports it). Games registered with `fills: true` get a question card that stretches to the
+  screen height, so Check sits at the bottom right above the safe area.
+- `usePlayScreenFit` now also measures the height the challenge may use (`usePlayFit().available`
+  = challenge + free space below the content (spacer) − overflow; `challengeBudget`); frozen
+  during feedback. `PlayHeader` shows the "+N" points sticker in its caption row instead of a row
+  of its own in the question card (play screen and `/dev/play`).
+- Sudoku: board full width, the number pad folds to one row (keys ≥ 44 pt tall), Notes/Erase are
+  icon keys next to Check in the pinned bar; on small phones the rules move into a How-to sheet
+  (new `sudoku.how1/how3`) and the status line only shows clashes. Nonogram: Fill/Mark/Clear as
+  icon keys next to Check, rules in a How-to sheet on small phones (new `nonogram.how1–3`), cells
+  keep the existing 28 pt floor. Cross math: tile bank folds to one row of smaller tiles (≥ 44
+  pt), Clear next to Check, rules caption only on roomy screens. Word search and pattern use the
+  layout (cells/pads shrink to the height, ≥ 36 pt / ≥ touch target); math sprint gets compact
+  keys (≥ 44 pt), gaps and Check on small phones.
+- `useScreenReaderEnabled` returns false on web (react-native-web reported true, forcing the
+  screen-reader layouts on every browser). `/dev/play` gained a Sudoku 6×6 sample.
+- Measured (headless Edge, `/dev/play`, text scale 1, all 16 worlds, hints seen and not seen):
+  before (0d515f1, 4 worlds) Sudoku 9×9 overflowed up to 203 pt (SE 295), cross math 305 (SE
+  399), nonograms 146 (SE 252), math sprint SE 97, word search SE 98, pattern SE 94; after, no
+  page scrolling for any of them at 390×763 and 375×647 in every world, no board scrolling
+  either. Big text (scale 1.3/1.6 on the SE): the board scrolls in its viewport or, when that
+  would be a slit, the page scrolls; nothing is cut.
+
+### 2026-12-12 Maze, Code Breaker, Spot the difference fit small phones (app)
+
+- Moe approved a small-phone portrait redesign. Built on the shared `src/challenges/board`
+  primitives (`BoardGameLayout`, `BoardHeader`, `fitBoard`, `CollapsiblePad`, `PinnedActionBar`,
+  How-to chip + sheet); the three games are now `fills` challenges in the registry.
+- Maze: cells fitted to width and height (`fitBoard`, floor `MAZE_MIN_CELL` 18 pt: cells are
+  swiped/drawn, the arrow pad is the tap way to play); the 3×3 arrow pad folds to one row of
+  four 40+ pt keys when the board needs the height; stars badge moved into the status line, the
+  rules caption hidden on small phones. Below the floor the board pans inside its viewport and
+  follows the walker (`panOffset`; at least 8 rows visible, then the page scrolls).
+- Code Breaker: header row (title, short "friends can repeat" line, How-to chip), secret line +
+  guesses left on one row, short legend; the guess history scrolls in its own area (latest guess
+  kept in view, at least two rows); guess spots, palette (`paletteLayout`, fewest rows, 36 pt
+  floor) and Clear / Try it pinned at the bottom.
+- Spot the difference: `spotLayout` picks side by side or stacked when both pictures fit at a
+  size where the smallest difference's hit circle is 36 pt across (`minPictureWidth`), else one
+  picture at a time as big as the space allows with a Picture 1 / Picture 2 switch (and a
+  sideways swipe); `locateTap` maps taps to the tapped picture in every mode (tested, also
+  checked by tapping in headless Edge). Fixed: on web the screen-reader list was always forced
+  (react-native-web reports a screen reader as always on) - now only the "Use a list" chip.
+- Measured with `/dev/play` in headless Edge, 16 worlds, 390×763 and 375×647, How-to seen and
+  not seen, plus Code Breaker mid-game (7-9 guesses): before every case scrolled (maze up to
+  706 pt, code breaker up to 926, spot up to 974); after none does at text scale 1. At the
+  largest text (1.6) the maze (20 / 132 pt) and code breaker on the SE (79-229 pt) still scroll
+  the page as the last resort. New dev sample `spot-7-changes` (hardest level).
+
 ### 2026-12-12 Questions fit small phones without scrolling (app)
 
 - Moe: on an iPhone 14 long questions needed scrolling, even at the smallest text size. Measured

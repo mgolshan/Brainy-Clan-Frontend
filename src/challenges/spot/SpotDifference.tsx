@@ -1,10 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SvgXml } from 'react-native-svg';
 
 import type { SpotDifferencePayload, SpotDifferenceResponse, SpotObject } from '@/api/types';
+import { BoardGameLayout, BoardHeader, useBoardFrame } from '@/challenges/board';
 import { draftKey, useChallengeDraft } from '@/challenges/drafts';
 import type { ChallengeComponentProps } from '@/challenges/registry';
 import {
@@ -13,25 +14,21 @@ import {
   changeCircle,
   hitTest,
   isSpotProp,
-  locateInPair,
   normalizeTap,
   objectCenterTap,
   readChangeIds,
   readTaps,
   scoreTaps,
 } from '@/challenges/spot/logic';
+import { locateTap, minPictureWidth, spotLayout } from '@/challenges/spot/layout';
 import { propSvg, spotFill, spotShade } from '@/challenges/spot/props';
-import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { useScreenReaderEnabled } from '@/challenges/useScreenReader';
-import { Badge, Button, Chip, Text, useTheme, useUiSound, withAlpha } from '@/ui';
+import { Badge, Button, Chip, PressableScale, Text, useTheme, useUiSound, withAlpha } from '@/ui';
 import { clanSvg, isAvatarKey, parseAvatarKey } from '@/ui/avatars';
 
 interface Draft {
   taps: [number, number][];
 }
-
-/** Below this container width the pictures are stacked (portrait phones). */
-const STACK_BELOW = 520;
 
 const webNoSelect =
   Platform.OS === 'web'
@@ -157,10 +154,13 @@ export function SpotDifference({
     initial,
     isDraft,
   );
-  const [width, onLayout] = useMeasuredWidth();
-  const win = useWindowDimensions();
-  const screenReader = useScreenReaderEnabled();
+  const frame = useBoardFrame();
+  // react-native-web always reports a screen reader (it cannot detect one): on web the list is
+  // the player's choice ("Use a list"), never forced.
+  const screenReaderOn = useScreenReaderEnabled();
+  const screenReader = screenReaderOn && Platform.OS !== 'web';
   const [listMode, setListMode] = useState(false);
+  const [shown, setShown] = useState<0 | 1>(0);
   const [lastMiss, setLastMiss] = useState<{ side: 0 | 1; x: number; y: number } | null>(null);
   const [announce, setAnnounce] = useState<string | null>(null);
 
@@ -216,27 +216,50 @@ export function SpotDifference({
     }
   };
 
-  // --- layout
-  const stacked = width > 0 && width < STACK_BELOW;
+  // --- layout: both pictures (side by side or stacked) when they fit the height the play screen
+  // leaves at a size where every difference is a comfortable tap; else one picture at a time,
+  // as big as possible, with a switch (and a sideways swipe) to flip between them.
   const gap = theme.spacing.sm;
-  let pw = width ? (stacked ? width : Math.floor((width - gap) / 2)) : 0;
-  // Landscape (iPad sideways, desktop): keep both pictures and the counters on one screen.
-  if (pw && win.width > win.height) {
-    const maxHeight = win.height - theme.touchTarget * 3 - 200;
-    pw = Math.max(160, Math.min(pw, Math.floor(maxHeight * aspect)));
-  }
-  const ph = Math.round(pw / aspect);
-  const picture = { width: pw, height: ph };
+  const toggleHeight = Math.max(40, Math.round(theme.touchTarget * 0.8));
+  const minWidth = useMemo(() => minPictureWidth(payload), [payload]);
+  const layout = spotLayout({
+    width: frame.width,
+    height: frame.available > 0 ? frame.available - frame.reserved : 0,
+    aspect,
+    gap,
+    minWidth,
+    singleChrome: toggleHeight + gap,
+  });
+  const single = layout.mode === 'single';
+  const pw = layout.width;
+  const ph = layout.height;
 
-  const gesture = Gesture.Tap()
+  const flip = (to: 0 | 1) => {
+    if (to === shown) return;
+    setShown(to);
+    setLastMiss(null);
+    sound('tap');
+  };
+
+  const tap = Gesture.Tap()
     .runOnJS(true)
     .enabled(!locked && pw > 0)
     .maxDistance(12)
     .onEnd((e, success) => {
       if (!success) return;
-      const at = locateInPair(e.x, e.y, picture, gap, stacked);
+      const at = locateTap(e.x, e.y, layout, gap, shown);
       if (at) tapAt(normalizeTap(at.x, at.y, pw, ph), at.side);
     });
+  // Single picture: a sideways swipe flips to the other one.
+  const swipe = Gesture.Pan()
+    .runOnJS(true)
+    .enabled(single && pw > 0)
+    .activeOffsetX([-24, 24])
+    .failOffsetY([-16, 16])
+    .onEnd((e) => {
+      if (Math.abs(e.translationX) > 40) flip(shown === 0 ? 1 : 0);
+    });
+  const gesture = Gesture.Race(swipe, tap);
 
   const ringColor = c.success;
   const renderPicture = (side: 0 | 1) => {
@@ -322,111 +345,169 @@ export function SpotDifference({
   };
   const showList = screenReader || listMode;
 
-  return (
-    <View style={{ gap: theme.spacing.md }} onLayout={onLayout}>
-      <View style={{ gap: theme.spacing.xxs }}>
-        <Text variant="title" accessibilityRole="header">
-          {t('challenge.spot.title')}
-        </Text>
-        {!result ? (
-          <Text variant="caption" tone="muted">
-            {showList ? t('challenge.spot.listHelp') : t('challenge.spot.help')}
-          </Text>
-        ) : (
-          <Text variant="caption" tone="muted">
-            {result.isCorrect ? t('challenge.spot.allFound') : t('challenge.spot.missedHint')}
-          </Text>
-        )}
-      </View>
+  const caption = result
+    ? result.isCorrect
+      ? t('challenge.spot.allFound')
+      : t('challenge.spot.missedHint')
+    : showList
+      ? t('challenge.spot.listHelp')
+      : single
+        ? t('challenge.spot.flipHelp')
+        : t('challenge.spot.help');
 
-      <View style={[styles.counters, { gap: theme.spacing.sm }]}>
-        <Badge
-          label={t('challenge.spot.found', { found: found.length, total })}
-          tone={allFound ? 'success' : 'primary'}
-          icon="search"
-        />
-        <Badge
-          label={t('challenge.spot.misses', { misses, max: maxMisses })}
-          tone={misses >= maxMisses ? 'danger' : 'neutral'}
-          icon="close"
-        />
-      </View>
-
-      {pw > 0 ? (
-        <View
-          accessibilityElementsHidden={showList}
-          importantForAccessibility={showList ? 'no-hide-descendants' : 'auto'}
-          accessible={!showList}
-          accessibilityLabel={t('challenge.spot.picturesLabel', { total })}
-          style={styles.center}>
-          <GestureDetector gesture={gesture}>
-            <View
-              style={[
-                webNoSelect,
-                stacked ? styles.column : styles.row,
-                { gap, width: stacked ? pw : pw * 2 + gap },
-              ]}>
-              {renderPicture(0)}
-              {renderPicture(1)}
-            </View>
-          </GestureDetector>
-        </View>
-      ) : null}
-
-      {announce && !result ? (
-        <Text variant="caption" tone="muted" align="center" accessibilityLiveRegion="polite">
-          {announce}
-        </Text>
-      ) : null}
-
-      {showList && !result ? (
-        <View style={{ gap: theme.spacing.xs }}>
-          {objects.map((o) => {
-            const hit = changes.find((ch) => ch.object_id === o.id && found.includes(ch.id));
-            const name = `${kindName(o.kind)}, ${t(`challenge.spot.colors.${o.color}`)}`;
-            return (
-              <View
-                key={o.id}
+  const pictures =
+    pw > 0 ? (
+      <View
+        accessibilityElementsHidden={showList}
+        importantForAccessibility={showList ? 'no-hide-descendants' : 'auto'}
+        style={[styles.center, { gap }]}>
+        {single ? (
+          // Which picture is shown; the other one is a tap (or a swipe) away.
+          <View style={[styles.switch, { gap: theme.spacing.xs, width: pw }]}>
+            {([0, 1] as const).map((side) => (
+              <PressableScale
+                key={side}
+                haptic
+                onPress={() => flip(side)}
+                accessibilityRole="button"
+                accessibilityLabel={t('challenge.spot.pictureSwitch', { n: side + 1 })}
+                accessibilityState={{ selected: shown === side }}
                 style={[
-                  styles.listRow,
+                  styles.switchKey,
                   {
-                    gap: theme.spacing.sm,
-                    padding: theme.spacing.xs,
-                    borderRadius: theme.radius.sm,
-                    backgroundColor: hit ? c.successSoft : c.surfaceAlt,
+                    minHeight: toggleHeight,
+                    borderRadius: theme.key === 'classic' ? theme.radius.sm : theme.radius.pill,
+                    borderColor: shown === side ? c.primary : c.border,
+                    backgroundColor:
+                      shown === side ? withAlpha(c.primary, 0.16) : withAlpha(c.surfaceAlt, 0.7),
                   },
                 ]}>
-                <Text style={styles.flex}>
-                  {hit ? `${name} · ${t('challenge.spot.foundShort')}` : name}
+                <Text
+                  variant="label"
+                  weight="bold"
+                  color={shown === side ? c.primary : undefined}
+                  tone={shown === side ? undefined : 'muted'}
+                  numberOfLines={1}>
+                  {side === 0 ? t('challenge.spot.pictureA') : t('challenge.spot.pictureB')}
                 </Text>
-                {!hit ? (
-                  <Button
-                    title={t('challenge.spot.isDifferent')}
-                    size="sm"
-                    variant="secondary"
-                    fullWidth={false}
-                    disabled={locked || finished}
-                    accessibilityLabel={t('challenge.spot.isDifferentLabel', { name })}
-                    onPress={() => tapAt(objectCenterTap(o, aspect), 0)}
-                  />
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
+              </PressableScale>
+            ))}
+          </View>
+        ) : null}
+        <GestureDetector gesture={gesture}>
+          <View
+            accessible={!showList}
+            accessibilityLabel={t('challenge.spot.picturesLabel', { total })}
+            style={[
+              webNoSelect,
+              layout.mode === 'row' ? styles.row : styles.column,
+              {
+                gap,
+                width: layout.mode === 'row' ? pw * 2 + gap : pw,
+              },
+            ]}>
+            {single ? renderPicture(shown) : [renderPicture(0), renderPicture(1)]}
+          </View>
+        </GestureDetector>
+      </View>
+    ) : (
+      <View />
+    );
 
-      {!result && !screenReader ? (
-        <View style={styles.center}>
-          <Chip
-            label={listMode ? t('challenge.spot.showPictures') : t('challenge.spot.showList')}
-            icon={listMode ? 'image-outline' : 'list'}
-            selected={listMode}
-            onPress={() => setListMode((m) => !m)}
-          />
+  const list =
+    showList && !result ? (
+      <View style={{ gap: theme.spacing.xs }}>
+        {objects.map((o) => {
+          const hit = changes.find((ch) => ch.object_id === o.id && found.includes(ch.id));
+          const name = `${kindName(o.kind)}, ${t(`challenge.spot.colors.${o.color}`)}`;
+          return (
+            <View
+              key={o.id}
+              style={[
+                styles.listRow,
+                {
+                  gap: theme.spacing.sm,
+                  padding: theme.spacing.xs,
+                  borderRadius: theme.radius.sm,
+                  backgroundColor: hit ? c.successSoft : c.surfaceAlt,
+                },
+              ]}>
+              <Text style={styles.flex}>
+                {hit ? `${name} · ${t('challenge.spot.foundShort')}` : name}
+              </Text>
+              {!hit ? (
+                <Button
+                  title={t('challenge.spot.isDifferent')}
+                  size="sm"
+                  variant="secondary"
+                  fullWidth={false}
+                  disabled={locked || finished}
+                  accessibilityLabel={t('challenge.spot.isDifferentLabel', { name })}
+                  onPress={() => tapAt(objectCenterTap(o, aspect), 0)}
+                />
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+    ) : null;
+
+  return (
+    <BoardGameLayout
+      frame={frame}
+      header={
+        <View style={{ gap: frame.gap }}>
+          <BoardHeader title={t('challenge.spot.title')} caption={caption} />
+          <View style={[styles.counters, { gap: theme.spacing.sm }]}>
+            <Badge
+              label={t('challenge.spot.found', { found: found.length, total })}
+              tone={allFound ? 'success' : 'primary'}
+              icon="search"
+            />
+            <Badge
+              label={t('challenge.spot.misses', { misses, max: maxMisses })}
+              tone={misses >= maxMisses ? 'danger' : 'neutral'}
+              icon="close"
+            />
+          </View>
         </View>
-      ) : null}
-    </View>
+      }
+      board={
+        list ? (
+          <View style={{ gap: frame.gap }}>
+            {pictures}
+            {list}
+          </View>
+        ) : (
+          pictures
+        )
+      }
+      status={
+        !result ? (
+          // One line, always there, so the pictures don't jump when it changes.
+          <Text
+            variant="caption"
+            tone="muted"
+            align="center"
+            numberOfLines={1}
+            accessibilityLiveRegion="polite">
+            {announce ?? ' '}
+          </Text>
+        ) : undefined
+      }
+      actions={
+        !result && !screenReader ? (
+          <View style={styles.center}>
+            <Chip
+              label={listMode ? t('challenge.spot.showPictures') : t('challenge.spot.showList')}
+              icon={listMode ? 'image-outline' : 'list'}
+              selected={listMode}
+              onPress={() => setListMode((m) => !m)}
+            />
+          </View>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -448,6 +529,14 @@ const styles = StyleSheet.create({
   ground: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   horizon: { position: 'absolute', left: 0, right: 0, height: 2 },
   row: { flexDirection: 'row' },
+  switch: { flexDirection: 'row' },
+  switchKey: {
+    flex: 1,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
   column: { flexDirection: 'column' },
   center: { alignItems: 'center' },
   counters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
