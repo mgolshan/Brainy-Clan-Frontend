@@ -283,11 +283,9 @@ describe('stepAction (deep links)', () => {
       href: '/invite',
       mark: false,
     });
-    expect(stepAction('first_game', 'student')).toEqual({
-      kind: 'route',
-      href: '/play',
-      mark: false,
-    });
+    for (const flow of ['owner', 'member', 'student'] as const) {
+      expect(stepAction('first_game', flow)).toEqual({ kind: 'warmup' });
+    }
     expect(stepAction('say_hi', 'owner')).toEqual({ kind: 'route', href: '/chat', mark: false });
     expect(stepAction('class_details', 'teacher')).toMatchObject({ href: '/classroom/consent' });
     expect(stepAction('roster', 'teacher')).toMatchObject({ href: '/classroom/roster' });

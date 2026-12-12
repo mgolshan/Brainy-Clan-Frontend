@@ -3,7 +3,9 @@ import { StyleSheet, View } from 'react-native';
 
 import type { ChoiceResponse, MultipleChoicePayload } from '@/api/types';
 import { ChoiceList, correctChoiceId } from '@/challenges/ChoiceList';
+import { useFittedText, usePlayFit } from '@/challenges/playFit';
 import type { ChallengeComponentProps } from '@/challenges/registry';
+import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { Appear, Text, useTheme } from '@/ui';
 
 export function isMultipleChoicePayload(value: unknown): value is MultipleChoicePayload {
@@ -27,18 +29,30 @@ export function MultipleChoice({
   result,
 }: ChallengeComponentProps<MultipleChoicePayload, ChoiceResponse>) {
   const theme = useTheme();
+  const fit = usePlayFit();
+  const [width, onLayout] = useMeasuredWidth();
   const { question, choices, image_url } = item.payload;
+  // Long questions shrink on small phones (never below the body-large size) so the answers fit.
+  const fitted = useFittedText(question, width, 'heading', 'bodyLarge', {
+    compact: 4,
+    regular: 6,
+  });
   return (
-    <View style={{ gap: theme.spacing.lg }}>
+    <View style={{ gap: fit.compact ? theme.spacing.md : theme.spacing.lg }} onLayout={onLayout}>
       <Appear>
-        <Text variant="heading" accessibilityRole="header">
+        <Text variant="heading" accessibilityRole="header" style={fitted}>
           {question}
         </Text>
       </Appear>
       {image_url ? (
         <Image
           source={{ uri: image_url }}
-          style={[styles.image, { borderRadius: theme.radius.lg }]}
+          style={[
+            styles.image,
+            { borderRadius: theme.radius.lg },
+            // Short screens: a flatter picture leaves room for the answers.
+            fit.compact && styles.imageCompact,
+          ]}
           contentFit="contain"
           accessibilityIgnoresInvertColors
         />
@@ -56,4 +70,5 @@ export function MultipleChoice({
 
 const styles = StyleSheet.create({
   image: { width: '100%', aspectRatio: 16 / 9 },
+  imageCompact: { aspectRatio: 2.4 },
 });

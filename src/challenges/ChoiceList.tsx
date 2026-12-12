@@ -10,6 +10,9 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { Choice } from '@/api/types';
+import { answerMinHeight, twoColumnAnswers } from '@/challenges/fit';
+import { useOsFontScale, usePlayFit } from '@/challenges/playFit';
+import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { Appear, Icon, PressableScale, Text, surfaceStyle, useTheme, withAlpha } from '@/ui';
 
 export type ChoiceState = 'idle' | 'selected' | 'correct' | 'wrong' | 'dimmed';
@@ -27,11 +30,28 @@ interface ChoiceButtonProps {
   state: ChoiceState;
   disabled?: boolean;
   onPress: () => void;
+  /** Small phone: tighter padding, touch-target height, smaller bubble. */
+  compact?: boolean;
+  /** Measured overflow (see `PlayFit.level`): answers drop to the body size from level 1. */
+  level?: number;
 }
 
 const LETTERS = 'ABCDEFGH';
 
-function ChoiceButton({ choice, index, state, disabled, onPress }: ChoiceButtonProps) {
+/** Letter bubble size: ~70% of the touch target, ~60% on small phones. */
+export function bubbleSizeFor(touchTarget: number, compact: boolean): number {
+  return Math.round(touchTarget * (compact ? 0.6 : 0.7));
+}
+
+function ChoiceButton({
+  choice,
+  index,
+  state,
+  disabled,
+  onPress,
+  compact = false,
+  level = 0,
+}: ChoiceButtonProps) {
   const theme = useTheme();
   const { t } = useTranslation();
   const c = theme.colors;
@@ -81,7 +101,7 @@ function ChoiceButton({ choice, index, state, disabled, onPress }: ChoiceButtonP
           ? c.primarySoft
           : (base.backgroundColor as string);
 
-  const bubbleSize = Math.round(theme.touchTarget * 0.7);
+  const bubbleSize = bubbleSizeFor(theme.touchTarget, compact);
   const stateLabel =
     state === 'correct'
       ? t('play.correctAnswer')
@@ -90,7 +110,7 @@ function ChoiceButton({ choice, index, state, disabled, onPress }: ChoiceButtonP
         : undefined;
 
   return (
-    <Animated.View style={anim}>
+    <Animated.View style={[anim, styles.fill]}>
       <PressableScale
         onPress={onPress}
         disabled={disabled}
@@ -102,11 +122,12 @@ function ChoiceButton({ choice, index, state, disabled, onPress }: ChoiceButtonP
           base,
           styles.choice,
           {
-            minHeight: theme.touchTarget + 10,
+            flexGrow: 1,
+            minHeight: answerMinHeight(theme.touchTarget, compact),
             backgroundColor: bg,
             borderRadius: playful ? theme.radius.lg : theme.radius.md,
-            paddingHorizontal: theme.spacing.md,
-            paddingVertical: theme.spacing.sm,
+            paddingHorizontal: compact ? theme.spacing.sm : theme.spacing.md,
+            paddingVertical: compact ? theme.spacing.xs : theme.spacing.sm,
             gap: theme.spacing.sm,
             opacity: state === 'dimmed' ? 0.55 : 1,
           },
@@ -139,7 +160,10 @@ function ChoiceButton({ choice, index, state, disabled, onPress }: ChoiceButtonP
             </Text>
           )}
         </View>
-        <Text variant="bodyLarge" weight="medium" style={styles.flex}>
+        <Text
+          variant={compact && level >= 1 ? 'body' : 'bodyLarge'}
+          weight="medium"
+          style={styles.flex}>
           {choice.text}
         </Text>
       </PressableScale>
@@ -166,9 +190,29 @@ export function ChoiceList({
   onSelect,
 }: ChoiceListProps) {
   const theme = useTheme();
+  const fit = usePlayFit();
+  const fontScale = useOsFontScale();
+  const [width, onLayout] = useMeasuredWidth();
   const scored = correctId != null;
+  const gap = fit.compact ? theme.spacing.xs + 2 : theme.spacing.sm;
+  const padding = fit.compact ? theme.spacing.sm : theme.spacing.md;
+  const textSize = theme.type[fit.compact && fit.level >= 1 ? 'body' : 'bodyLarge'].size;
+  // Short answers (numbers, single words) sit in two columns on small phones.
+  const twoColumns =
+    width > 0 &&
+    twoColumnAnswers({
+      texts: choices.map((c) => c.text),
+      width,
+      fontSize: textSize,
+      chrome: padding * 2 + bubbleSizeFor(theme.touchTarget, fit.compact) + theme.spacing.sm + 8,
+      gap,
+      compact: fit.compact,
+      level: fit.level,
+      fontScale,
+    });
+  const cell = twoColumns ? { width: (width - gap) / 2 } : undefined;
   return (
-    <View style={{ gap: theme.spacing.sm }}>
+    <View style={[{ gap }, twoColumns && styles.grid]} onLayout={onLayout}>
       {choices.map((choice, i) => {
         let state: ChoiceState = 'idle';
         if (scored) {
@@ -179,8 +223,10 @@ export function ChoiceList({
           state = 'selected';
         }
         return (
-          <Appear key={choice.id} index={i}>
+          <Appear key={choice.id} index={i} style={cell}>
             <ChoiceButton
+              compact={fit.compact}
+              level={fit.level}
               choice={choice}
               index={i}
               state={state}
@@ -198,4 +244,6 @@ const styles = StyleSheet.create({
   choice: { flexDirection: 'row', alignItems: 'center' },
   letter: { alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
+  fill: { flexGrow: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
 });

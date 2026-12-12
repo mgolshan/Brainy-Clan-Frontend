@@ -26,6 +26,7 @@ import {
   useFtueRun,
   useMarkPending,
 } from '@/features/onboarding/hooks';
+import { useStartWarmup } from '@/features/onboarding/warmup';
 import {
   Appear,
   Badge,
@@ -46,12 +47,15 @@ function StepRow({
   flow,
   variant,
   highlighted,
+  busy,
   onOpen,
 }: {
   item: ChecklistItem;
   flow: FlowKey;
   variant: CopyVariant;
   highlighted: boolean;
+  /** The step's action is running (the warm-up is being prepared). */
+  busy: boolean;
   onOpen: (key: OnboardingStepKey) => void;
 }) {
   const { t } = useTranslation();
@@ -59,13 +63,15 @@ function StepRow({
   const id = stepLabelId(item.key, flow, variant);
   const title = t(`onboarding.steps.${id}`);
   const tappable = !item.done && !item.locked && stepAction(item.key, flow).kind !== 'none';
-  const subtitle = item.locked
-    ? item.key === 'roster'
-      ? t('classroom.stepLocked.students')
-      : t('classroom.stepLocked.codes')
-    : highlighted && !item.done && variant !== 'kid'
-      ? t(`onboarding.hints.${id}`)
-      : undefined;
+  const subtitle = busy
+    ? t('onboarding.warmup.starting')
+    : item.locked
+      ? item.key === 'roster'
+        ? t('classroom.stepLocked.students')
+        : t('classroom.stepLocked.codes')
+      : highlighted && !item.done && variant !== 'kid'
+        ? t(`onboarding.hints.${id}`)
+        : undefined;
   const state = item.done
     ? t('onboarding.stateDone')
     : item.locked
@@ -99,7 +105,7 @@ function StepRow({
             <Badge label={t('onboarding.optional')} tone="neutral" />
           ) : undefined
         }
-        onPress={tappable ? () => onOpen(item.key) : undefined}
+        onPress={tappable && !busy ? () => onOpen(item.key) : undefined}
         accessibilityHint={tappable ? state : undefined}
       />
     </View>
@@ -126,6 +132,7 @@ export function GettingStartedCard() {
   const shown = useFtueRun((s) => s.shown);
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const warmup = useStartWarmup();
   const refetch = ftue.query.refetch;
   // Older server (404 → null): nothing to re-read.
   const live = !!onboarding;
@@ -150,6 +157,7 @@ export function GettingStartedCard() {
   const open = (key: OnboardingStepKey) => {
     const action = stepAction(key, flow);
     if (action.kind === 'sheet') setSheet(action.sheet);
+    else if (action.kind === 'warmup') warmup.start();
     else if (action.kind === 'route') {
       if (action.mark) markPending([key]);
       router.push(action.href);
@@ -246,6 +254,7 @@ export function GettingStartedCard() {
               flow={flow}
               variant={variant}
               highlighted={item.key === list.next}
+              busy={warmup.starting && item.key === 'first_game'}
               onOpen={open}
             />
           </View>

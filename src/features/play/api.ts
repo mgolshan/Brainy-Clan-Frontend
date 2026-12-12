@@ -14,6 +14,7 @@ import type {
   PlaySession,
   SecondChanceBody,
   SessionPayload,
+  StartSessionBody,
 } from '@/api/types';
 import { usePolicy } from '@/features/auth/hooks';
 import { isUnfinished } from '@/features/play/resume';
@@ -153,27 +154,33 @@ export function usePlaySessionQuery(sessionId: number) {
   });
 }
 
+/** `POST /play/sessions` (normal game or FTUE warm-up) → the new session's payload. */
+export async function postStartSession(body: StartSessionBody): Promise<SessionPayload> {
+  return (await api.post<Envelope<SessionPayload>>('/play/sessions', body)).data;
+}
+
+/** Seed the play-screen cache with a session that was just started (any mode). */
+export function seedStartedSession(payload: SessionPayload) {
+  queryClient.setQueryData<SessionPayload>(queryKeys.playSession(payload.session.id), {
+    // The live backend (2026-10-10) sends `null` counters on a brand-new session; the
+    // contract says numbers, so default them to 0 rather than render "null".
+    session: {
+      ...payload.session,
+      points: payload.session.points ?? 0,
+      mistakes: payload.session.mistakes ?? 0,
+      second_chances_used: payload.session.second_chances_used ?? 0,
+    },
+    items: [...payload.items].sort((a, b) => a.position - b.position),
+  });
+  // Starting abandons older unfinished games on the server; the new one is now "current".
+  void queryClient.invalidateQueries({ queryKey: queryKeys.currentSession });
+}
+
 /** `POST /play/sessions` → seeds the session cache and returns the payload. */
 export function useStartSession() {
   return useMutation({
-    mutationFn: async (categoryId: number) =>
-      (await api.post<Envelope<SessionPayload>>('/play/sessions', { category_id: categoryId }))
-        .data,
-    onSuccess: (payload) => {
-      queryClient.setQueryData<SessionPayload>(queryKeys.playSession(payload.session.id), {
-        // The live backend (2026-10-10) sends `null` counters on a brand-new session; the
-        // contract says numbers, so default them to 0 rather than render "null".
-        session: {
-          ...payload.session,
-          points: payload.session.points ?? 0,
-          mistakes: payload.session.mistakes ?? 0,
-          second_chances_used: payload.session.second_chances_used ?? 0,
-        },
-        items: [...payload.items].sort((a, b) => a.position - b.position),
-      });
-      // Starting abandons older unfinished games on the server; the new one is now "current".
-      void queryClient.invalidateQueries({ queryKey: queryKeys.currentSession });
-    },
+    mutationFn: (categoryId: number) => postStartSession({ category_id: categoryId }),
+    onSuccess: seedStartedSession,
   });
 }
 

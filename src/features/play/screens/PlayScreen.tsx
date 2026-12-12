@@ -4,14 +4,19 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text as RNText, View } from 'react-native';
 
 import type { PlaySession } from '@/api/types';
+import { cardPaddingFor, MIN_TOUCH } from '@/challenges/fit';
+import { PlayFitProvider, useCompactScreen } from '@/challenges/playFit';
 import { getChallenge } from '@/challenges/registry';
 import { useMe } from '@/features/auth/hooks';
 import { useGoalMatching } from '@/features/goals/hooks';
+import { WarmupFinish } from '@/features/onboarding/components/WarmupFinish';
+import { isWarmup } from '@/features/onboarding/warmup';
 import { sessionGoalContributions, type GoalContribution } from '@/features/goals/matching';
 import type { AdStage } from '@/features/play/api';
 import { FeedbackPanel } from '@/features/play/components/FeedbackPanel';
 import { sessionProgressCaption } from '@/features/play/progress';
 import { AdError } from '@/features/play/rewardedAdTypes';
+import { usePlayScreenFit } from '@/features/play/usePlayScreenFit';
 import { usePlaySession } from '@/features/play/usePlaySession';
 import { askAfterSessionIfUndecided } from '@/features/notifications/usePush';
 import { useStartAndOpen } from '@/features/play/useStartAndOpen';
@@ -43,7 +48,7 @@ function leave() {
 }
 
 /** Top bar: close, progress toward the target, lives (or redemption progress). */
-function PlayHeader({
+export function PlayHeader({
   session,
   inRedemption,
   redemption,
@@ -54,10 +59,15 @@ function PlayHeader({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const size = theme.touchTarget - 8;
+  const compact = useCompactScreen();
+  // Small phones: a slimmer bar (the close button keeps a 44 pt target).
+  const size = compact ? Math.max(MIN_TOUCH, theme.touchTarget - 16) : theme.touchTarget - 8;
   const progress = sessionProgressCaption(session.points, session.target_points);
+  // FTUE warm-up: no lives (it never fails), progress = questions answered.
+  const warmup = isWarmup(session);
+  const warmupCaption = t('onboarding.warmup.intro', { count: session.target_points });
   return (
-    <View style={{ gap: theme.spacing.sm }}>
+    <View style={{ gap: compact ? theme.spacing.xs : theme.spacing.sm }}>
       <View style={styles.headerRow}>
         <PressableScale
           onPress={leave}
@@ -90,22 +100,32 @@ function PlayHeader({
             />
           ) : (
             <ProgressBar
-              value={session.target_points ? session.points / session.target_points : 0}
-              accessibilityLabel={t(progress.key, progress.options)}
+              value={
+                session.target_points
+                  ? (warmup ? session.answered : session.points) / session.target_points
+                  : 0
+              }
+              accessibilityLabel={warmup ? warmupCaption : t(progress.key, progress.options)}
             />
           )}
         </View>
         {inRedemption ? (
           <Badge label={`${redemption.answered}/${redemption.total}`} tone="accent" />
+        ) : warmup ? (
+          <Badge label={`${session.answered}/${session.target_points}`} tone="accent" />
         ) : (
           <Hearts total={session.blunder_cap} lost={session.mistakes} />
         )}
       </View>
       <View style={styles.headerRow}>
         <Text variant="caption" tone="muted" style={styles.flex}>
-          {inRedemption ? t('play.redemptionBanner') : t(progress.key, progress.options)}
+          {inRedemption
+            ? t('play.redemptionBanner')
+            : warmup
+              ? warmupCaption
+              : t(progress.key, progress.options)}
         </Text>
-        {theme.key === 'classic' && !inRedemption ? (
+        {theme.key === 'classic' && !inRedemption && !warmup ? (
           <Text variant="caption" tone="muted">
             {t('play.livesLeft', {
               count: Math.max(0, session.blunder_cap - session.mistakes),
@@ -312,6 +332,12 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
   const matching = useGoalMatching();
   const sound = useSoundEffects();
   const playSound = sound.play;
+  // Small phones: the question + answers fit one screen (compact chrome, measured shrink steps).
+  const fitting = usePlayScreenFit({
+    itemKey: currentItem?.id,
+    measuring: phase === 'question',
+    feedback: phase === 'feedback',
+  });
 
   // Verdict sound + haptic (the member's sound-effects setting covers both).
   useEffect(() => {
@@ -358,6 +384,7 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
       width={showHeader && definition?.wide ? 'wide' : 'reading'}
       plain={phase === 'question' || phase === 'feedback'}
       edges={['top', 'bottom']}
+      {...fitting.screenProps}
       contentStyle={phase === 'completed' || phase === 'failed' ? styles.centerFill : undefined}>
       {showHeader ? (
         <PlayHeader
@@ -380,7 +407,7 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
       currentItem &&
       Challenge ? (
         <Card
-          padding={definition?.wide ? 'xs' : 'lg'}
+          padding={definition?.wide ? 'xs' : cardPaddingFor(fitting.fit.compact, fitting.fit.level)}
           key={currentItem.id}
           style={{ gap: theme.spacing.sm }}>
           {(currentItem.points ?? 1) > 1 ? (
@@ -391,21 +418,23 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
               <Badge label={`+${currentItem.points}`} tone="accent" icon="star" sticker />
             </View>
           ) : null}
-          <Challenge
-            item={currentItem}
-            avatar={avatar}
-            onSubmit={(response) => void play.submit(response)}
-            pending={play.pending?.itemId === currentItem.id ? play.pending.response : null}
-            result={
-              feedback && feedback.itemId === currentItem.id
-                ? {
-                    isCorrect: feedback.result.is_correct,
-                    correctResponse: feedback.result.correct_response,
-                    submitted: feedback.response,
-                  }
-                : null
-            }
-          />
+          <PlayFitProvider value={fitting.fit}>
+            <Challenge
+              item={currentItem}
+              avatar={avatar}
+              onSubmit={(response) => void play.submit(response)}
+              pending={play.pending?.itemId === currentItem.id ? play.pending.response : null}
+              result={
+                feedback && feedback.itemId === currentItem.id
+                  ? {
+                      isCorrect: feedback.result.is_correct,
+                      correctResponse: feedback.result.correct_response,
+                      submitted: feedback.response,
+                    }
+                  : null
+              }
+            />
+          </PlayFitProvider>
         </Card>
       ) : null}
 
@@ -448,7 +477,11 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
         </Card>
       ) : null}
 
-      {phase === 'completed' ? (
+      {phase === 'completed' && isWarmup(session) ? (
+        <WarmupFinish session={session} avatar={avatar} />
+      ) : null}
+
+      {phase === 'completed' && !isWarmup(session) ? (
         <CompletedView
           session={session}
           starting={again.isPending}
@@ -520,7 +553,7 @@ export function PlayScreen({ sessionId }: { sessionId: number }) {
 
       {again.error ? <Text tone="danger">{errorMessage(again.error, t)}</Text> : null}
 
-      {phase === 'completed' ? <Confetti /> : null}
+      {phase === 'completed' && !isWarmup(session) ? <Confetti /> : null}
     </Screen>
   );
 }

@@ -148,12 +148,14 @@ export type SheetKind = 'welcome' | 'chatMode' | 'endOfYear';
  * What tapping a step does:
  * - `route`: open a screen; `mark` = the app marks the (manual) step done on open;
  * - `sheet`: open an FTUE sheet (it marks the step when the user finishes it);
+ * - `warmup`: start the 2-question warm-up game (`warmup.ts`; falls back to the Play tab);
  * - `none`: nothing to open (e.g. "you signed in").
  * Derived steps never mark: the server ticks them from real data.
  */
 export type StepAction =
   | { kind: 'route'; href: Href; mark: boolean }
   | { kind: 'sheet'; sheet: SheetKind }
+  | { kind: 'warmup' }
   | { kind: 'none' };
 
 export function stepAction(key: OnboardingStepKey, flow: FlowKey): StepAction {
@@ -177,7 +179,7 @@ export function stepAction(key: OnboardingStepKey, flow: FlowKey): StepAction {
     case 'co_admin':
       return { kind: 'route', href: '/invite', mark: false };
     case 'first_game':
-      return { kind: 'route', href: '/play', mark: false };
+      return { kind: 'warmup' };
     case 'first_goal':
       return {
         kind: 'route',

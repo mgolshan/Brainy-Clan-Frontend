@@ -220,6 +220,7 @@ function RootNavigator() {
             <Stack.Screen name="dev/themes" />
             <Stack.Screen name="dev/sounds" />
             <Stack.Screen name="dev/games" />
+            <Stack.Screen name="dev/play" />
           </Stack.Protected>
         </Stack>
       )}

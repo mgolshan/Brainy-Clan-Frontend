@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
@@ -8,7 +8,9 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type LayoutChangeEvent,
   type RefreshControlProps,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -63,6 +65,16 @@ export interface ScreenProps {
    * come from `theme.layout`.
    */
   width?: ContentWidth;
+  /**
+   * Short windows (play screen on small phones): tighter padding and gaps, so more of the content
+   * fits without scrolling.
+   */
+  compact?: boolean;
+  /** The default ScrollView (e.g. to scroll a feedback panel into view). */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
+  /** Size of the scroll viewport (with `onContentSizeChange`: detect overflow). */
+  onScrollLayout?: (event: LayoutChangeEvent) => void;
+  onContentSizeChange?: (width: number, height: number) => void;
 }
 
 /** Themed screen: safe area, background, title block, optional scroll/back/footer. */
@@ -82,6 +94,10 @@ export function Screen({
   plain,
   list,
   width = 'reading',
+  compact = false,
+  scrollRef,
+  onScrollLayout,
+  onContentSizeChange,
 }: ScreenProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -146,9 +162,9 @@ export function Screen({
   const maxWidth = maxContentWidth(width, theme.layout);
   const column: ViewStyle = { width: '100%', maxWidth, alignSelf: 'center' };
   const padding: ViewStyle = {
-    padding: s.lg,
-    paddingBottom: s.xxl,
-    gap: s.md,
+    padding: compact ? s.md : s.lg,
+    paddingBottom: compact ? s.md : s.xxl,
+    gap: compact ? s.sm : s.md,
     ...column,
   };
 
@@ -177,6 +193,9 @@ export function Screen({
           </View>
         ) : scroll ? (
           <ScrollView
+            ref={scrollRef}
+            onLayout={onScrollLayout}
+            onContentSizeChange={onContentSizeChange}
             style={[styles.flex, Platform.OS === 'web' ? webStableGutter : undefined]}
             contentContainerStyle={[padding, styles.grow, contentStyle]}
             keyboardShouldPersistTaps="handled"

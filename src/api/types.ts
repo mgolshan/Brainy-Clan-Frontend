@@ -50,6 +50,7 @@ export type ApiErrorCode =
   | 'referral_code_locked'
   | 'owner_too_young'
   | 'classroom_consent_required'
+  | 'warmup_unavailable'
   | 'not_found';
 
 /** Error body: `errors` only on 422. */
@@ -684,6 +685,12 @@ export interface Category {
 
 export type SessionStatus = 'active' | 'redemption' | 'failed' | 'completed' | 'abandoned';
 
+/**
+ * `normal` game, or the FTUE `warmup` (API.md "Warm-up game (FTUE, 2026-12-12)"): a couple of
+ * easy multiple-choice items that completes after the last answer, right or wrong.
+ */
+export type SessionMode = 'normal' | 'warmup';
+
 export interface PlaySession {
   id: number;
   category_id: number;
@@ -701,6 +708,8 @@ export interface PlaySession {
   };
   started_at: string;
   completed_at: string | null;
+  /** Absent on servers older than 2026-12-12 (read as `normal`). */
+  mode?: SessionMode;
 }
 
 /** `type` is a challenge type key; unknown keys must be skipped by the app. */
@@ -723,9 +732,11 @@ export interface SessionPayload {
 /** `GET /play/sessions/current`: the member's most recent unfinished session, or `null`. */
 export type CurrentSession = SessionPayload | null;
 
-export interface StartSessionBody {
-  category_id: number;
-}
+/**
+ * `POST /play/sessions`: a normal game needs `category_id`; a warm-up (`mode: "warmup"`) lets the
+ * server pick the category.
+ */
+export type StartSessionBody = { category_id: number; mode?: 'normal' } | { mode: 'warmup' };
 
 export interface AnswerBody {
   session_item_id: number;

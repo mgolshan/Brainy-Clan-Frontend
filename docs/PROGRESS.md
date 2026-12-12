@@ -27,6 +27,7 @@ Milestones are defined in `docs/PLAN.md`.
 | B12 FTUE (app, step 4)            | Built 2026-11-21 (typed against `docs/FTUE-CONTRACT.md`, written by the app agent; backend built in parallel; not run against a server yet)                         | Home "Getting started" checklist per flow (owner / member / teacher / student), welcome sheets, coach marks on Play / Goals / Chat, "what's new" after an upgrade                              |
 | Owner age rules (app)             | Built 2026-11-20 (checks green; typed against the `owner_too_young` / `min_owner_age` contract, backend built in parallel)                                          | Family owner 16+ (create family), Classroom owner 18+ (paywall), sign-up copy 16+; 2026-11-21: one 18 rule for every plan                                                                      |
 | Two sign-up doors (app)           | Built 2026-11-21 (checks green; app-only, no server contract change; not run against a server yet)                                                                  | Welcome "I'm a parent" / "I'm a teacher", teacher framing + 18+ hint on register, class name on create-family, Classroom paywall preselect, Home "Finish setting up your class" card           |
+| FTUE warm-up game (app)           | Built 2026-12-12 (checks green; typed against API.md "Warm-up game (FTUE)", backend built in parallel; not run against a server)                                    | Checklist "first game" starts a 2-question warm-up, quick header intro, short finish; falls back to the category picker                                                                        |
 
 ## Next up
 
@@ -387,7 +388,7 @@ AdMob setup", `npx eas-cli@latest build --profile development`, `npm run start:d
    goals, safe chat); "Let's go" or "Skip" closes it for good (`POST /me/onboarding/welcome`). The
    card "Getting started · 2 of 7 done" shows the next step; "See all 7 steps" lists them. Tap
    each: Pick your world → Profile (marked at once), Add your first member → Invite, Play a
-   first quick game → Play, Set a first goal → goal wizard pre-filled "Pizza Friday", everyone,
+   quick warm-up → the warm-up game (see 10), Set a first goal → goal wizard pre-filled "Pizza Friday", everyone,
    all categories, Say hi → Chat. Derived steps tick after coming back to Home (refetch on focus).
    Big Clan adds "Invite another adult as co-admin".
 3. **Invited member** (child / teen / adult / senior): "Welcome to {family}!" (kids: short titles
@@ -409,6 +410,13 @@ AdMob setup", `npx eas-cli@latest build --profile development`, `npm run start:d
    the tabs, "What's new for you" once (Show me → goals / invite / classroom). A downgrade never
    shows it; a plan bought before the welcome is covered by the welcome.
 9. French: every string above, plurals (1 / 2 steps, members, students).
+10. **Warm-up** (backend with API.md "Warm-up game (FTUE, 2026-12-12)"): tap "Play a quick
+    warm-up" → the row says "Getting your warm-up ready…" → the play screen opens with "Quick
+    warm-up — 2 questions" and a 0/2 counter instead of hearts. Answer both (one wrong is fine):
+    "Nice warm-up!" with the points earned (or "Now you know how it works!" with 0), no confetti;
+    "Play a full game" → category picker, "Back to Home" → Home with "first game" ticked. Same for
+    an invited member and a student. Fallbacks (no message, category picker opens): first game
+    already played (409 `warmup_unavailable`), an older server (422 on `category_id`), offline.
 
 ### B12 step 3 - Classroom tools (backend B12 step 3)
 
@@ -537,6 +545,51 @@ themes (light/dark).
   splash (blue `#1D6FD8`, dark `#10233F`). `npx expo-doctor` 21/21; `npx expo config --type public`.
 
 ## Log
+
+### 2026-12-12 Questions fit small phones without scrolling (app)
+
+- Moe: on an iPhone 14 long questions needed scrolling, even at the smallest text size. Measured
+  with a new dev route `/dev/play?world=&sample=&scale=&phase=&lang=` (play-screen layout with
+  the bank's longest en/fr questions and quotes, no backend) and headless Edge at 390×763
+  (iPhone 14 usable) and 375×647 (SE usable), every world: before, long multiple choice
+  overflowed up to 131 pt (SE 277), wisdom cards up to 384 pt (SE 564); after, every
+  multiple-choice and wisdom-card case at text scale 0.9 and 1.0 fits, in every world (only
+  classic wisdom on the SE at 1.0 scrolls 11 pt).
+- `src/challenges/fit.ts` (pure, tested): compact detection (usable height < 800 pt), question /
+  quote font fitting (shrinks to a line budget, never below body-large / body of the member's
+  scale), two answer columns for 4/6 short answers, 44 pt minimum answer height, measured
+  shrink levels (`nextFitLevel`). `playFit.tsx`: `PlayFitProvider` / `usePlayFit` /
+  `useFittedText`; `usePlayScreenFit` (play screen): compact `Screen` padding, up to 3 measured
+  shrink steps per item, then the page scrolls (large text is never clipped); the feedback panel
+  is scrolled into view when it lands below the fold. Shared touches: `Screen` (`compact`,
+  `scrollRef`, `onScrollLayout`, `onContentSizeChange`), `PlayHeader` (compact close button/gap).
+- Not fitted (still scroll on small phones): board/brain games (Sudoku 9×9, maze, cross math,
+  code breaker, spot the difference, nonograms) - width-based boards plus pads and buttons
+  are taller than the screen at usable cell / touch sizes; they only gained the slimmer chrome.
+
+### 2026-12-12 FTUE warm-up game (app)
+
+- Moe: the FTUE first game took too long. The checklist "first game" step (owner, member, student)
+  now calls `POST /play/sessions { "mode": "warmup" }` (API.md "Warm-up game (FTUE, 2026-12-12)"):
+  the server picks the category and sends N easy multiple-choice items (default 2); the session
+  completes after the last answer, right or wrong.
+- `src/features/onboarding/warmup.ts`: `startWarmup` (never throws; 409 `warmup_unavailable`, 422
+  / 404 = older server, any other failure → open the normal category picker silently),
+  `warmupDestination`, `isWarmup`, `useStartWarmup` (seeds the session cache, ignores double taps),
+  `refreshAfterWarmup`. `stepAction('first_game')` is now `{ kind: 'warmup' }`; the checklist row
+  shows "Getting your warm-up ready…" while it starts.
+- Framing without extra screens: the play header shows "Quick warm-up — N questions" and an
+  answered counter instead of hearts (a warm-up never fails); the end is `WarmupFinish` (small
+  celebration that respects reduced motion, points earned, "Play a full game" / "Back to Home"),
+  no confetti.
+- Types: `PlaySession.mode?` (`normal` | `warmup`), `StartSessionBody` union, error code
+  `warmup_unavailable`. `play/api.ts`: `postStartSession` + `seedStartedSession` extracted from
+  `useStartSession` (same behaviour).
+- Shared file touched (minimal): `src/features/play/screens/PlayScreen.tsx` — warm-up caption /
+  counter in `PlayHeader`, `WarmupFinish` instead of `CompletedView`, no confetti for a warm-up.
+- Copy (en + fr): "Play a quick warm-up" / "Faire un petit échauffement", new hint,
+  `onboarding.warmup.*`. Tests: `src/features/onboarding/__tests__/warmup.test.tsx`, flows test
+  updated. `docs/FTUE-CONTRACT.md` notes the warm-up.
 
 ### 2026-11-21 One age rule: 18 for every plan (app)
 

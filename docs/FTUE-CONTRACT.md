@@ -119,6 +119,16 @@ Two kinds:
 | `tip_play` / `tip_goals` / `tip_chat`                       | manual  | one-time coach mark on Play / Goals / Chat was shown                                                                                           |
 | `upgrade_family` / `upgrade_big_clan` / `upgrade_classroom` | manual  | the one-time "what's new for you" sheet for that tier was shown                                                                                |
 
+**`first_game` = a warm-up (2026-12-12).** Tapping the step starts the warm-up game
+(`POST /play/sessions { "mode": "warmup" }`, API.md "Warm-up game (FTUE, 2026-12-12)"): the server
+picks the category and sends a couple of easy multiple-choice items (setting `play.warmup_items`,
+default 2); the session completes after the last answer, right or wrong, and then counts like any
+game, so `first_game` becomes done (still derived). The app frames it lightly ("Quick warm-up — N
+questions" in the play header, a short finish with the points and "Play a full game" / "Back to
+Home"). When the server answers 409 `warmup_unavailable` (first game already done, or no content
+fits), 422 (older server without `mode`) or the request fails, the app opens the normal category
+picker (Play tab) without a message.
+
 Derivations must be a fixed number of queries per request (no per-step N+1); the derived checks
 are cheap `exists` queries on the user's current family / member.
 

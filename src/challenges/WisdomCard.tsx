@@ -3,7 +3,10 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 
 import type { ChoiceResponse, WisdomCardPayload } from '@/api/types';
 import { ChoiceList, correctChoiceId } from '@/challenges/ChoiceList';
+import { cardPaddingFor } from '@/challenges/fit';
+import { useFittedText, usePlayFit } from '@/challenges/playFit';
 import type { ChallengeComponentProps } from '@/challenges/registry';
+import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { Appear, Card, Text, useTheme, withAlpha } from '@/ui';
 
 export function isWisdomCardPayload(value: unknown): value is WisdomCardPayload {
@@ -31,12 +34,18 @@ export function WisdomCard({
   const { card, question, choices } = item.payload;
   const c = theme.colors;
   const attribution = [card.author, card.source].filter(Boolean).join(', ');
+  const fit = usePlayFit();
+  const [width, onLayout] = useMeasuredWidth();
+  // Long quotes shrink on small phones (never below the body size) so the question and answers
+  // stay on the same screen.
+  const quote = useFittedText(card.text, width, 'quote', 'body', { compact: 6, regular: 9 });
+  const markSize = fit.compact ? 40 : 64;
 
   return (
-    <View style={{ gap: theme.spacing.lg }}>
+    <View style={{ gap: fit.compact ? theme.spacing.sm : theme.spacing.lg }}>
       <Appear>
         <Card
-          padding="lg"
+          padding={cardPaddingFor(fit.compact, fit.level)}
           style={[
             styles.card,
             theme.vibe === 'kid' && {
@@ -44,6 +53,7 @@ export function WisdomCard({
               borderColor: withAlpha(c.accent, 0.8),
             },
             theme.key === 'classic' && { borderLeftWidth: 6, borderLeftColor: c.accent },
+            fit.compact && styles.cardCompact,
           ]}>
           {theme.vibe === 'teen' ? (
             <LinearGradient
@@ -56,20 +66,27 @@ export function WisdomCard({
               style={[StyleSheet.absoluteFill, { borderRadius: theme.radius.lg }]}
             />
           ) : null}
-          <RNText
-            accessible={false}
-            style={[
-              styles.mark,
-              {
-                color: withAlpha(theme.vibe === 'kid' ? c.primary : c.accent, 0.55),
-                fontFamily: theme.fonts.display,
-              },
-            ]}>
-            {'“'}
-          </RNText>
-          <Text variant="quote" accessibilityLabel={`${card.text} ${attribution}`}>
-            {card.text}
-          </Text>
+          {/* Decorative quote mark: dropped on the tightest fit level. */}
+          {fit.compact && fit.level >= 2 ? null : (
+            <RNText
+              accessible={false}
+              style={[
+                {
+                  fontSize: markSize,
+                  lineHeight: markSize,
+                  marginBottom: -markSize * 0.375,
+                  color: withAlpha(theme.vibe === 'kid' ? c.primary : c.accent, 0.55),
+                  fontFamily: theme.fonts.display,
+                },
+              ]}>
+              {'“'}
+            </RNText>
+          )}
+          <View onLayout={onLayout}>
+            <Text variant="quote" style={quote} accessibilityLabel={`${card.text} ${attribution}`}>
+              {card.text}
+            </Text>
+          </View>
           {attribution ? (
             <Text variant="label" tone="muted" style={styles.author}>
               {`— ${attribution}`}
@@ -93,6 +110,6 @@ export function WisdomCard({
 
 const styles = StyleSheet.create({
   card: { overflow: 'hidden', gap: 8 },
-  mark: { fontSize: 64, lineHeight: 64, marginBottom: -24 },
+  cardCompact: { gap: 4 },
   author: { marginTop: 4 },
 });
