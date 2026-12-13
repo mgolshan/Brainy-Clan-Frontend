@@ -6,6 +6,7 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { LockoutNotice } from '@/features/auth/components/LockoutNotice';
 import { useCodeSignIn } from '@/features/auth/hooks';
 import { useLockout } from '@/features/auth/lockout';
+import { SharedSignInNote } from '@/features/sharedDevice/components/SharedSignInNote';
 import { CODE_LENGTH, normalizeCode } from '@/lib/code';
 import { formErrors } from '@/lib/formErrors';
 import { Button, Card, Screen, Text, TextField, useTheme } from '@/ui';
@@ -30,6 +31,7 @@ export function CodeSignInScreen() {
 
   return (
     <Screen title={t('codeSignIn.title')} subtitle={t('codeSignIn.subtitle')} back>
+      <SharedSignInNote />
       <View style={styles.center}>
         <RNText style={styles.emoji}>{theme.emojiIcons ? '📲' : '🔐'}</RNText>
       </View>

@@ -60,7 +60,16 @@
     "chatReadOnly": "Only admins can post in this chat right now.",
     "planRequired": "This needs a different plan.",
     "ownerTooYoung": "You need to be at least {{age}} to create a family or a class.",
-    "classroomConsentRequired": "Please confirm the Classroom statement first."
+    "classroomConsentRequired": "Please confirm the Classroom statement first.",
+    "pinIncorrect": "Wrong PIN.",
+    "pinLocked": "Too many wrong PINs. Try again later.",
+    "pinSetupRequired": "This profile needs a PIN first.",
+    "pinSetupUnavailable": "This profile can't be set up with a teacher's PIN.",
+    "pinManagedByAdmin": "A parent manages this PIN.",
+    "pinManagedByMember": "Students choose their own PIN. You can reset it so they make a new one.",
+    "sharedDeviceInvalid": "This device is no longer shared. Sign in to continue.",
+    "sharedDeviceLimitReached": "Your plan has no room for another shared device. Turn one off first.",
+    "alreadySharedDevice": "This device is already shared."
   },
   "update": {
     "title": "Time for an update",
@@ -767,7 +776,8 @@
       "ios": "iPhone / iPad",
       "android": "Android",
       "web": "Web"
-    }
+    },
+    "shared": "(shared)"
   },
   "password": {
     "title": "Password",
@@ -1470,7 +1480,8 @@
     "howToPlaySubtitle": "The parents’ guide, step by step",
     "invite": "How do invite codes work?",
     "signInCode": "How do sign-in codes work?",
-    "chat": "How does the family chat work?"
+    "chat": "How does the family chat work?",
+    "profilePin": "How do PINs work?"
   },
   "support": {
     "title": "Contact support",
@@ -1945,5 +1956,139 @@
     "choose": "Choose the Classroom plan",
     "dismiss": "Not now",
     "dismissA11y": "Hide the class setup card"
+  },
+  "sharedDevice": {
+    "family": {
+      "sectionTitle": "Family device",
+      "intro": "Share one tablet with the whole family. It opens on “Who's playing?”: everyone taps their picture and keeps their own points, games and worlds.",
+      "on": "This is a family device.",
+      "turnOff": "Turn off family device",
+      "defaultName": "Living room tablet",
+      "help": "How does a family device work?",
+      "listTitle": "Family devices",
+      "listEmpty": "No family devices yet. On a tablet everyone shares, an adult admin turns it on in Profile → Family device.",
+      "turnedOn": "Done! This is now a family device.",
+      "signInNote": "Family device: sign in once on this tablet. If you need a PIN, you create it next."
+    },
+    "class": {
+      "sectionTitle": "Class device",
+      "intro": "Share one tablet with the class. It opens on “Who's playing?”: each student taps their picture, types their PIN and keeps their own points and games.",
+      "on": "This is a class device.",
+      "turnOff": "Turn off class device",
+      "defaultName": "Class tablet",
+      "help": "How does a class device work?",
+      "listTitle": "Class devices",
+      "listEmpty": "No class devices yet. On a tablet the class shares, a teacher turns it on in Profile → Class device.",
+      "turnedOn": "Done! This is now a class device.",
+      "signInNote": "Class device: sign in once on this tablet, then create your PIN."
+    },
+    "turnOn": "Turn on",
+    "nameLabel": "Device name",
+    "nameHint": "So you can tell your devices apart. This one is a {{model}}.",
+    "needPinFirst": "First, create your PIN. You type it to play on this device.",
+    "confirmHint": "Next, type your PIN to confirm.",
+    "confirmPin": "Type your PIN to confirm",
+    "next": "Next",
+    "rename": "Rename",
+    "turnOffShort": "Turn off",
+    "turnOffConfirm": "Tap again to turn off",
+    "turnOffHint": "Turning it off signs everyone out on this device. It becomes a normal device again and opens on the welcome screen.",
+    "limitTitle": "No room for another shared device",
+    "limitBody_one": "Your plan allows {{count}} shared device. Turn one off in the Family tab first.",
+    "limitBody_other": "Your plan allows {{count}} shared devices. Turn one off in the Family tab first.",
+    "limitBodyNoCount": "Your plan's limit is reached. Turn a shared device off in the Family tab first.",
+    "nowPlaying": "Now playing: {{name}}",
+    "pickerShowing": "Showing “Who's playing?”",
+    "lastSwitch": "Last switch {{when}}",
+    "switchPlayer": "Switch player",
+    "switchPlayerHint": "Goes back to “Who's playing?”",
+    "loadingWorld": "Loading {{name}}'s world…"
+  },
+  "picker": {
+    "title": "Who's playing?",
+    "hint": "Tap your picture to play.",
+    "search": "Find your name",
+    "noMatch": "No one with that name.",
+    "empty": "No players here yet.",
+    "new": "New",
+    "locked": "Locked",
+    "a11yOpen": "{{name}}. Opens without a PIN.",
+    "a11yPin": "{{name}}. Needs a PIN.",
+    "a11ySetup": "{{name}}. First time here: set up a PIN.",
+    "a11yLocked": "{{name}}. Locked for now after too many wrong PINs."
+  },
+  "unlock": {
+    "title": "Hi {{name}}!",
+    "prompt": "Type your PIN",
+    "parentPrompt": "{{name}}, type your PIN",
+    "parentButton": "Parent? Use your PIN",
+    "pickParent": "Which parent?",
+    "forgotChild": "Forgot your PIN? A parent can open your profile with their PIN, or change it in the Family tab.",
+    "forgotStudent": "Forgot your PIN? Ask your teacher to reset it. Then you make a new one.",
+    "forgotAdult": "Forgot your PIN? Sign in again on this device, then choose a new one in Profile → My PIN."
+  },
+  "setup": {
+    "adultTitle": "Welcome, {{name}}!",
+    "adultBody": "First time on this device? Sign in once with your email, Apple, Google, Facebook or a sign-in code. Then you'll create your PIN.",
+    "signIn": "Sign in",
+    "signInCode": "I have a sign-in code",
+    "studentTitle": "Hi {{name}}! Let's make your PIN",
+    "studentBody": "You need a PIN to play on this tablet. Use your code card, or ask your teacher to type their PIN.",
+    "codeCard": "I have my code card",
+    "teacherPin": "Teacher's PIN",
+    "pickTeacher": "Which teacher?",
+    "teacherPrompt": "{{name}}, type your PIN",
+    "teacherHint": "Your PIN only lets {{name}} create their own PIN here. It doesn't sign you in.",
+    "studentNew": "{{name}}, make your PIN"
+  },
+  "pin": {
+    "pad": {
+      "delete": "Delete",
+      "submit": "OK",
+      "digitsEntered_one": "{{count}} digit typed",
+      "digitsEntered_other": "{{count}} digits typed"
+    },
+    "wrong_one": "Wrong PIN. {{count}} try left.",
+    "wrong_other": "Wrong PIN. {{count}} tries left.",
+    "wrongNoCount": "Wrong PIN. Try again.",
+    "lockedTitle": "Too many wrong PINs.",
+    "rules": "4 to 8 digits. Not all the same, and not in a row like 1234.",
+    "problem": {
+      "length": "Use 4 to 8 digits.",
+      "digits": "Use digits only.",
+      "same": "Use different digits, not all the same.",
+      "sequence": "Too easy to guess: not a row like 1234 or 4321."
+    },
+    "mismatch": "The two PINs don't match. Let's start again.",
+    "createTitle": "Create your PIN",
+    "createSubtitle": "You type it each time you play on this device.",
+    "enterNew": "Type a new PIN",
+    "confirmNew": "Type it again",
+    "enterCurrent": "Type your current PIN",
+    "saved": "PIN saved.",
+    "cleared": "PIN cleared.",
+    "myTitle": "My PIN",
+    "mySet": "Your PIN is set. You type it to play on a family or class device.",
+    "myNotSet": "No PIN yet. You'll need one to play on a family or class device.",
+    "set": "Set PIN",
+    "change": "Change PIN",
+    "remove": "Remove PIN",
+    "reset": "Reset PIN",
+    "clear": "Clear PIN",
+    "forgot": "Forgot PIN?",
+    "forgotBody": "Sign in again on this device (email, Apple, Google, Facebook or a sign-in code). For 10 minutes after that, you can choose a new PIN without the old one.",
+    "signInAgain": "Sign in again",
+    "managedByParent": "A parent manages your PIN.",
+    "memberTitle": "PIN",
+    "memberOpen": "No PIN: this profile opens with a tap on a family device.",
+    "memberNoPin": "No PIN yet. {{name}} creates one the first time they play on a shared device.",
+    "memberSetByAdmin": "PIN set by a parent. A parent's PIN also opens this profile.",
+    "memberSetBySelf": "{{name}} chose their own PIN.",
+    "removeHint": "Without a PIN, anyone can open this profile on a family device.",
+    "studentResetHint": "Students choose their own PIN. Reset it if {{name}} forgot it: they make a new one with their code card or your PIN.",
+    "adultClearHint": "Clear it if {{name}} forgot it. They sign in again on the shared device and create a new one.",
+    "lockedUntil": "Locked after too many wrong PINs until {{time}}.",
+    "confirmClear": "Tap again to confirm",
+    "setFor": "New PIN for {{name}}"
   }
 }

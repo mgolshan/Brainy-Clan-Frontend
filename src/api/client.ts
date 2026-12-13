@@ -3,6 +3,7 @@ import { API_URL, APP_VERSION } from '@/config/env';
 import { parseRetryAfter } from '@/lib/lockout';
 import { useAppStatus } from '@/store/appStatus';
 import { useSession } from '@/store/session';
+import { isDeviceKeyCall, takesSharedDeviceKey, useSharedDevice } from '@/store/sharedDevice';
 
 /** Versioned API prefix of the Laravel backend. */
 export const API_V1 = '/api/v1';
@@ -25,6 +26,8 @@ export class ApiError extends Error {
   readonly body: unknown;
   readonly retryAfter: number | null;
   readonly receivedAt: number;
+  /** `pin_incorrect` (422): wrong PINs left before the next lock (body `attempts_left`). */
+  readonly attemptsLeft: number | null;
 
   constructor(
     status: number,
@@ -42,6 +45,11 @@ export class ApiError extends Error {
     this.fieldErrors = fieldErrors;
     this.retryAfter = retryAfter;
     this.receivedAt = Date.now();
+    const attempts =
+      typeof body === 'object' && body !== null
+        ? (body as { attempts_left?: unknown }).attempts_left
+        : undefined;
+    this.attemptsLeft = typeof attempts === 'number' && Number.isFinite(attempts) ? attempts : null;
   }
 
   /** True when the request never got an HTTP answer (offline, DNS, timeout...). */
@@ -97,8 +105,11 @@ function defaultCodeForStatus(status: number): string {
  * Typed fetch wrapper for the v1 API.
  * - `path` is relative to `/api/v1` (e.g. `/me`).
  * - Sends JSON, the Sanctum Bearer token when signed in, and `X-App-Version`.
+ * - On a shared device, sends `X-Shared-Device-Key` to the device-key calls (`/shared-device*`,
+ *   made without the bearer token) and to the real sign-ins (`/auth/login|code|social/*`).
  * - Throws ApiError for non-2xx responses (status 0 for network errors/timeouts).
- * - 426 flips the global "update required" flag; 401 on an authenticated call signs out.
+ * - 426 flips the global "update required" flag; 401 on an authenticated call signs out;
+ *   401 `shared_device_invalid` forgets the device key (the app goes back to the welcome screen).
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, headers = {}, signal, timeoutMs = 15_000 } = options;
@@ -112,7 +123,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     controller.abort();
   }, timeoutMs);
 
-  const token = useSession.getState().token;
+  const deviceKey = takesSharedDeviceKey(path) ? useSharedDevice.getState().key : null;
+  const token = isDeviceKeyCall(path) ? null : useSession.getState().token;
 
   let response: Response;
   try {
@@ -124,6 +136,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         'X-App-Version': APP_VERSION,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(deviceKey ? { 'X-Shared-Device-Key': deviceKey } : {}),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -155,6 +168,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     // A rejected token means this device is signed out (revoked elsewhere, expired...).
     if (response.status === 401 && token && code === 'unauthenticated') {
       useSession.getState().clear();
+    }
+    // The shared-device key was turned off or is unknown: this is a personal device again.
+    if (code === 'shared_device_invalid' && deviceKey) {
+      useSharedDevice.getState().forget();
     }
 
     const retryAfter =

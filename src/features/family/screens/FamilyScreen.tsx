@@ -10,6 +10,7 @@ import { SubscriptionCard } from '@/features/billing/SubscriptionCard';
 import { ClassroomCard } from '@/features/classroom/ClassroomCard';
 import { ChatSafetySettings } from '@/features/family/components/ChatSafetySettings';
 import { useDeleteInvite, useFamily, useInvites } from '@/features/family/hooks';
+import { SharedDevicesSection } from '@/features/sharedDevice/components/SharedDevicesSection';
 import { invalidateWorlds } from '@/features/worlds/hooks';
 import { formatDate } from '@/lib/format';
 import { ageBandLabel, tierLabel } from '@/lib/labels';
@@ -128,6 +129,7 @@ export function FamilyScreen() {
         if (isAdmin) {
           void invites.refetch();
           void client.invalidateQueries({ queryKey: queryKeys.subscription });
+          void client.invalidateQueries({ queryKey: queryKeys.sharedDevices });
           void invalidateWorlds();
         }
       }}
@@ -205,6 +207,11 @@ export function FamilyScreen() {
             icon="person-add-outline"
             size="lg"
             onPress={() => router.push('/invite')}
+          />
+          <SharedDevicesSection
+            members={members}
+            tier={info.tier}
+            thisDeviceId={me?.shared_device?.id ?? null}
           />
           <ChatSafetySettings family={info} />
           <SubscriptionCard />

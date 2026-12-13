@@ -14,6 +14,7 @@ export default function AuthLayout() {
         animation: theme.reducedMotion ? 'none' : 'default',
       }}>
       <Stack.Screen name="welcome" />
+      <Stack.Screen name="who" />
       <Stack.Screen name="login" />
       <Stack.Screen name="register" />
       <Stack.Screen name="join" />

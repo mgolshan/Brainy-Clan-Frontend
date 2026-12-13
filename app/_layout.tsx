@@ -17,23 +17,22 @@ import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { clearPrivateQueries } from '@/api/clearPrivateQueries';
 import { queryClient, wireQueryClientToDevice } from '@/api/queryClient';
-import { useChallengeDrafts } from '@/challenges/drafts';
 import { AppThemeProvider } from '@/features/app/AppThemeProvider';
+import { resetMemberState } from '@/features/app/resetMemberState';
 import { useMinVersionGate } from '@/features/app/useHealth';
 import { initMonitoring, setMonitoringMember, withMonitoring } from '@/features/app/sentry';
 import { useLocaleSync } from '@/features/app/useLocaleSync';
-import { useChatDraft } from '@/features/chat/draft';
-import { useChatOutbox } from '@/features/chat/outbox';
 import { useMe } from '@/features/auth/hooks';
-import { useSignupIntent } from '@/features/onboarding/signupIntent';
 import { configureNotifications } from '@/features/notifications/push';
 import { useNotificationDeepLinks, usePushRegistration } from '@/features/notifications/usePush';
-import { useAnswerQueue, useAnswerQueueSync } from '@/features/play/answerQueue';
-import { clearSupportDraft } from '@/features/support/draft';
+import { useAnswerQueueSync } from '@/features/play/answerQueue';
+import { noteActivity, useAutoLock } from '@/features/sharedDevice/autoLock';
+import { useSwitchPlayer } from '@/features/sharedDevice/hooks';
+import { SwitchingScreen } from '@/features/sharedDevice/screens/SwitchingScreen';
 import { useAppStatus } from '@/store/appStatus';
 import { useSession } from '@/store/session';
+import { useSharedDevice } from '@/store/sharedDevice';
 import { ErrorState, Loading, useTheme } from '@/ui';
 import { themeFonts } from '@/ui/themes/fonts';
 
@@ -74,17 +73,33 @@ function RootLayout() {
   );
 }
 
+/** Auto-lock falls back to this many minutes when neither the policy nor the picker says. */
+const DEFAULT_AUTO_LOCK_MINUTES = 5;
+
+/** Any touch counts as activity for the shared-device auto-lock (never takes the touch). */
+const markActivity = () => {
+  noteActivity();
+  return false;
+};
+
 /**
  * Auth guard routing. Exactly one group is reachable at a time:
- * update required → update screen; signed out → (auth); signed in without a family →
- * (onboarding); signed in with a family → tabs + play/family screens.
+ * update required → update screen; signed out → (auth) (on a shared device: the "Who's playing?"
+ * picker); signed in without a family → (onboarding); on a shared device without the PIN the
+ * member needs → create-pin; signed in with a family → tabs + play/family screens.
  */
 function RootNavigator() {
   const theme = useTheme();
   const { t } = useTranslation();
-  const hydrated = useSession((s) => s.hydrated);
+  const sessionHydrated = useSession((s) => s.hydrated);
   const token = useSession((s) => s.token);
+  const sharedKey = useSharedDevice((s) => s.key);
+  const sharedHydrated = useSharedDevice((s) => s.hydrated);
+  const switchingTo = useSharedDevice((s) => s.switchingTo);
+  const pickerAutoLock = useSharedDevice((s) => s.pickerAutoLockMinutes);
+  const hydrated = sessionHydrated && sharedHydrated;
   const me = useMe();
+  const { switchPlayer } = useSwitchPlayer();
   const updateFlag = useAppStatus((s) => s.updateRequired);
   const minVersionGate = useMinVersionGate();
 
@@ -95,9 +110,11 @@ function RootNavigator() {
   useEffect(() => setMonitoringMember(memberId), [memberId]);
   useAnswerQueueSync(!!token);
 
-  // Drop the account's cached server responses (and queued answers) once the token disappears.
-  // Nothing to drop on a signed-out start: clearing then would also cancel the public
-  // `/health` and `/legal` requests already in flight (see `clearPrivateQueries`).
+  // Drop everything of the account (cached server responses, queued answers, drafts...) once the
+  // token disappears (sign-out, switch player, auto-lock, expired token). Nothing to drop on a
+  // signed-out start: clearing then would also cancel the public `/health` and `/legal`
+  // requests already in flight (see `clearPrivateQueries`). A switch resets before it stores the
+  // next member's token (`beginSwitch`).
   const hadToken = useRef(false);
   useEffect(() => {
     if (token) {
@@ -106,13 +123,7 @@ function RootNavigator() {
     }
     if (!hadToken.current) return;
     hadToken.current = false;
-    clearPrivateQueries(queryClient);
-    useAnswerQueue.getState().clear();
-    useChallengeDrafts.getState().clear();
-    useChatOutbox.getState().clear();
-    useChatDraft.getState().clear();
-    clearSupportDraft();
-    useSignupIntent.getState().clear();
+    resetMemberState(queryClient);
   }, [token]);
 
   const navTheme = useMemo(() => {
@@ -134,6 +145,12 @@ function RootNavigator() {
   const updateRequired = updateFlag || minVersionGate;
   const signedIn = !!token;
   const hasFamily = !!me.data?.family;
+  // On a shared device the member is signed in through it (`me.shared_device`).
+  const onSharedDevice = signedIn && !!sharedKey && !!me.data?.shared_device;
+  const memberPin = me.data?.member?.pin;
+  // An adult or Classroom member without a PIN creates one before playing here.
+  const needsPin =
+    onSharedDevice && hasFamily && !!memberPin && !memberPin.set && memberPin.can_change_own;
   const waitingForMe = signedIn && !me.data;
   // B9: adults re-accept updated Terms / Privacy Policy before anything else (`me.legal` is
   // absent on older backends = nothing to accept; children never see it).
@@ -145,14 +162,27 @@ function RootNavigator() {
   const landing: Href = updateRequired
     ? '/update-required'
     : !signedIn
-      ? '/welcome'
+      ? sharedKey
+        ? '/who'
+        : '/welcome'
       : needsLegal
         ? '/legal-update'
         : !hasFamily
           ? '/create-family'
-          : '/';
+          : needsPin
+            ? '/create-pin'
+            : '/';
 
-  usePushRegistration(signedIn);
+  usePushRegistration(token);
+  useAutoLock({
+    enabled: onSharedDevice && !switchingTo,
+    minutes:
+      me.data?.policy.shared_devices?.auto_lock_minutes ??
+      pickerAutoLock ??
+      DEFAULT_AUTO_LOCK_MINUTES,
+    onLock: switchPlayer,
+    isBusy: () => queryClient.isMutating() > 0,
+  });
   useNotificationDeepLinks(hydrated && !updateRequired && signedIn && hasFamily && !needsLegal);
 
   let blocking: ReactNode = null;
@@ -161,68 +191,80 @@ function RootNavigator() {
   } else if (waitingForMe && me.isError && !updateRequired) {
     blocking = <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
   }
+  // "Loading Sam's world…" after a switch (replaces the stack, so the next member starts fresh).
+  const switching = signedIn && !!switchingTo && !updateRequired;
 
   return (
     <NavThemeProvider value={navTheme}>
-      {blocking ? (
+      {switching && switchingTo ? (
+        <SwitchingScreen key={switchingTo.memberId} member={switchingTo} />
+      ) : blocking ? (
         <View style={[styles.flex, styles.center, { backgroundColor: theme.colors.background }]}>
           {blocking}
         </View>
       ) : (
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: theme.colors.background },
-            animation: theme.reducedMotion ? 'none' : 'default',
-          }}>
-          <Stack.Protected guard={updateRequired} redirectTo={landing}>
-            <Stack.Screen name="update-required" />
-          </Stack.Protected>
-          <Stack.Protected guard={!updateRequired && !signedIn} redirectTo={landing}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Protected guard={!updateRequired && needsLegal} redirectTo={landing}>
-            <Stack.Screen name="legal-update" />
-          </Stack.Protected>
-          <Stack.Protected
-            guard={!updateRequired && signedIn && !needsLegal && !hasFamily}
-            redirectTo={landing}>
-            <Stack.Screen name="(onboarding)" />
-          </Stack.Protected>
-          <Stack.Protected
-            guard={!updateRequired && signedIn && !needsLegal && hasFamily}
-            redirectTo={landing}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="play/[session]" options={{ gestureEnabled: false }} />
-            <Stack.Screen name="category/[id]" />
-            <Stack.Screen name="member/[id]" />
-            <Stack.Screen name="invite" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="sign-in-code/[id]" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="goals/index" />
-            <Stack.Screen name="goals/[id]" />
-            <Stack.Screen name="goals/new" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="goals/edit/[id]" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="notifications" />
-            <Stack.Screen name="member-notifications/[id]" />
-            <Stack.Screen name="delete-account" />
-            <Stack.Screen name="delete-family" />
-            <Stack.Screen name="family-plan" />
-            <Stack.Screen name="support" />
-            <Stack.Screen name="classroom/index" />
-            <Stack.Screen name="classroom/consent" />
-            <Stack.Screen name="classroom/roster" />
-            <Stack.Screen name="classroom/codes" />
-            <Stack.Screen name="classroom/summary" />
-            <Stack.Screen name="classroom/new-year" />
-          </Stack.Protected>
-          <Stack.Screen name="oauth-callback" />
-          <Stack.Protected guard={__DEV__} redirectTo={landing}>
-            <Stack.Screen name="dev/themes" />
-            <Stack.Screen name="dev/sounds" />
-            <Stack.Screen name="dev/games" />
-            <Stack.Screen name="dev/play" />
-          </Stack.Protected>
-        </Stack>
+        <View style={styles.flex} onStartShouldSetResponderCapture={markActivity}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: theme.colors.background },
+              animation: theme.reducedMotion ? 'none' : 'default',
+            }}>
+            <Stack.Protected guard={updateRequired} redirectTo={landing}>
+              <Stack.Screen name="update-required" />
+            </Stack.Protected>
+            <Stack.Protected guard={!updateRequired && !signedIn} redirectTo={landing}>
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+            <Stack.Protected guard={!updateRequired && needsLegal} redirectTo={landing}>
+              <Stack.Screen name="legal-update" />
+            </Stack.Protected>
+            <Stack.Protected
+              guard={!updateRequired && signedIn && !needsLegal && !hasFamily}
+              redirectTo={landing}>
+              <Stack.Screen name="(onboarding)" />
+            </Stack.Protected>
+            <Stack.Protected
+              guard={!updateRequired && signedIn && !needsLegal && hasFamily && needsPin}
+              redirectTo={landing}>
+              <Stack.Screen name="create-pin" />
+            </Stack.Protected>
+            <Stack.Protected
+              guard={!updateRequired && signedIn && !needsLegal && hasFamily && !needsPin}
+              redirectTo={landing}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="play/[session]" options={{ gestureEnabled: false }} />
+              <Stack.Screen name="category/[id]" />
+              <Stack.Screen name="member/[id]" />
+              <Stack.Screen name="invite" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="sign-in-code/[id]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="goals/index" />
+              <Stack.Screen name="goals/[id]" />
+              <Stack.Screen name="goals/new" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="goals/edit/[id]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="notifications" />
+              <Stack.Screen name="member-notifications/[id]" />
+              <Stack.Screen name="delete-account" />
+              <Stack.Screen name="delete-family" />
+              <Stack.Screen name="family-plan" />
+              <Stack.Screen name="support" />
+              <Stack.Screen name="classroom/index" />
+              <Stack.Screen name="classroom/consent" />
+              <Stack.Screen name="classroom/roster" />
+              <Stack.Screen name="classroom/codes" />
+              <Stack.Screen name="classroom/summary" />
+              <Stack.Screen name="classroom/new-year" />
+            </Stack.Protected>
+            <Stack.Screen name="oauth-callback" />
+            <Stack.Protected guard={__DEV__} redirectTo={landing}>
+              <Stack.Screen name="dev/themes" />
+              <Stack.Screen name="dev/sounds" />
+              <Stack.Screen name="dev/games" />
+              <Stack.Screen name="dev/play" />
+              <Stack.Screen name="dev/shared" />
+            </Stack.Protected>
+          </Stack>
+        </View>
       )}
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
     </NavThemeProvider>

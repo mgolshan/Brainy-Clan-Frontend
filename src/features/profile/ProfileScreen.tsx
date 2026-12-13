@@ -19,6 +19,10 @@ import { AccessibilityEditor } from '@/features/profile/AccessibilityEditor';
 import { AvatarPicker } from '@/features/profile/AvatarPicker';
 import { PasswordForm } from '@/features/profile/PasswordForm';
 import { useUpdateAccessibility, useUpdateMe } from '@/features/profile/hooks';
+import { FamilyDeviceSection } from '@/features/sharedDevice/components/FamilyDeviceSection';
+import { MyPinSection } from '@/features/sharedDevice/components/MyPinSection';
+import { SwitchPlayerButton } from '@/features/sharedDevice/components/SwitchPlayerButton';
+import { useOnSharedDevice } from '@/features/sharedDevice/hooks';
 import { SupportEntry } from '@/features/support/SupportEntry';
 import { canPurchasePlan } from '@/features/worlds/catalog';
 import { useMyWorlds } from '@/features/worlds/hooks';
@@ -54,6 +58,7 @@ export function ProfileScreen() {
   const updateMe = useUpdateMe();
   const updateA11y = useUpdateAccessibility();
   const signOut = useSignOut();
+  const onSharedDevice = useOnSharedDevice();
   const worlds = useMyWorlds();
   const health = useHealth();
   const theme = useTheme();
@@ -135,7 +140,11 @@ export function ProfileScreen() {
             }}
           />
         )}
+        <SwitchPlayerButton />
       </Card>
+
+      {member ? <MyPinSection member={member} /> : null}
+      <FamilyDeviceSection me={me} />
 
       {user.email ? (
         <>
@@ -275,13 +284,18 @@ export function ProfileScreen() {
         ) : null}
       </Card>
 
-      <Button
-        title={t('profile.signOut')}
-        variant="danger"
-        icon="log-out-outline"
-        loading={signOut.isPending}
-        onPress={() => signOut.mutate()}
-      />
+      {/* On a shared device, "Switch player" (top card) signs out; the key stays. */}
+      {onSharedDevice ? (
+        <SwitchPlayerButton />
+      ) : (
+        <Button
+          title={t('profile.signOut')}
+          variant="danger"
+          icon="log-out-outline"
+          loading={signOut.isPending}
+          onPress={() => signOut.mutate()}
+        />
+      )}
     </Screen>
   );
 }

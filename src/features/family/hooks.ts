@@ -113,8 +113,8 @@ export function useUpdateFamily() {
   });
 }
 
-/** Replace a member inside the cached family payload. */
-function patchMemberInCache(client: ReturnType<typeof useQueryClient>, member: Member) {
+/** Replace a member inside the cached family payload (and `me` when it is the signed-in one). */
+export function patchMemberInCache(client: ReturnType<typeof useQueryClient>, member: Member) {
   client.setQueryData<FamilyPayload>(queryKeys.family, (prev) =>
     prev ? { ...prev, members: prev.members.map((m) => (m.id === member.id ? member : m)) } : prev,
   );

@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import type { AnswerResult, SessionItem } from '@/api/types';
 import { getChallenge, isPlayable } from '@/challenges/registry';
 import { useMe } from '@/features/auth/hooks';
+import { holdAutoLock } from '@/features/sharedDevice/autoLock';
 import {
   applyAnswerResult,
   postAnswer,
@@ -133,6 +134,8 @@ export function usePlaySession(sessionId: number) {
       const body = { session_item_id: itemId, response, time_ms: Math.max(0, timeMs) };
       setPending({ itemId, response });
       setSubmitError(null);
+      // A shared device must not go back to the picker while a timed answer is being scored.
+      const release = holdAutoLock();
       try {
         const result = await postAnswer(sessionId, body);
         applyAnswerResult(sessionId, itemId, result);
@@ -154,6 +157,8 @@ export function usePlaySession(sessionId: number) {
           setSubmitError(error);
           if (error.status === 409) void query.refetch();
         }
+      } finally {
+        release();
       }
     },
     [currentItem, pending, feedback, sessionId, query],

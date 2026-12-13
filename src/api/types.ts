@@ -51,6 +51,16 @@ export type ApiErrorCode =
   | 'owner_too_young'
   | 'classroom_consent_required'
   | 'warmup_unavailable'
+  // Shared devices and profile PINs (contract 2026-12-12)
+  | 'pin_incorrect'
+  | 'pin_locked'
+  | 'pin_setup_required'
+  | 'pin_setup_unavailable'
+  | 'pin_managed_by_admin'
+  | 'pin_managed_by_member'
+  | 'shared_device_invalid'
+  | 'shared_device_limit_reached'
+  | 'already_shared_device'
   | 'not_found';
 
 /** Error body: `errors` only on 422. */
@@ -58,8 +68,13 @@ export interface ApiErrorBody {
   message: string;
   code?: ApiErrorCode | (string & {});
   errors?: Record<string, string[]>;
-  /** `login_locked` (429): seconds until sign-in may be tried again (also the `Retry-After` header). */
+  /**
+   * `login_locked` / `pin_locked` (429): seconds until it may be tried again (also the
+   * `Retry-After` header).
+   */
   retry_after?: number;
+  /** `pin_incorrect` (422): wrong PINs left before the next lock. */
+  attempts_left?: number;
   /**
    * `owner_too_young` (403): the minimum owner age that was missed (18 to create a family or
    * own a Classroom plan).
@@ -227,6 +242,25 @@ export interface Member {
    * Optional until every backend serves it (absent = on).
    */
   chat_enabled?: boolean;
+  /**
+   * Profile PIN state (contract 2026-12-12). Same visibility as `email` (the member themself and
+   * admins); optional until every backend serves it.
+   */
+  pin?: MemberPin;
+}
+
+/** Who set a profile PIN: the member themself or a family admin. */
+export type PinManagedBy = 'self' | 'admin';
+
+/** Member `pin` (the PIN itself is never returned). */
+export interface MemberPin {
+  set: boolean;
+  /** `null` when no PIN is set. */
+  managed_by: PinManagedBy | null;
+  /** Set while too many wrong PINs keep this profile locked. */
+  locked_until: string | null;
+  /** Adult band, or the family is a Classroom: the member sets their own PIN (`PUT /me/pin`). */
+  can_change_own: boolean;
 }
 
 export interface Policy {
@@ -271,6 +305,11 @@ export interface Policy {
    * Classroom only): the admin may set `chat_mode`; absent = false.
    */
   chat?: { retention_days: number; modes_allowed?: boolean };
+  /**
+   * Shared devices (contract 2026-12-12): idle minutes before a shared device goes back to the
+   * picker, and the tier's limit of shared devices. Optional until every backend serves it.
+   */
+  shared_devices?: { auto_lock_minutes: number; max: number };
 }
 
 /** Policy `ad_request`: AdMob `requestNonPersonalizedAdsOnly`, `tagForUnderAgeOfConsent`, `maxAdContentRating`. */
@@ -365,6 +404,11 @@ export interface MePayload {
   policy: Policy;
   /** B9: absent on older backends (treated as "nothing to accept"). */
   legal?: MeLegal;
+  /**
+   * The shared device this token is bound to, `null` on a personal device (contract 2026-12-12;
+   * optional until every backend serves it).
+   */
+  shared_device?: SharedDevice | null;
 }
 
 export interface AuthPayload extends MePayload {
@@ -601,6 +645,8 @@ export interface MemberDevice {
   last_seen_at: string | null;
   /** The device making this request. */
   is_current: boolean;
+  /** The shared device this sign-in is on (contract 2026-12-12), `null` on a personal device. */
+  shared_device_id?: number | null;
 }
 
 export interface Invite {
@@ -1507,4 +1553,99 @@ export interface NewYearBody {
   /** Must equal the class (family) name, ignoring case and surrounding spaces. */
   confirm_name: string;
   clear: NewYearClear;
+}
+
+// ---------------------------------------------------------------------------
+// Shared devices and profile PINs (contract 2026-12-12)
+// ---------------------------------------------------------------------------
+
+/** A family's shared device ("Family device" / "Class device"). */
+export interface SharedDevice {
+  id: number;
+  name: string;
+  platform: Platform | (string & {});
+  created_at: string;
+  created_by_member_id: number;
+  last_switch_at: string | null;
+  /** The member signed in on it right now, `null` while the picker shows. */
+  current_member_id: number | null;
+}
+
+/** How a picker profile is entered: no PIN, its PIN, or it needs a PIN first. */
+export type ProfileLock = 'open' | 'pin' | 'setup';
+
+/** Ways to set up a `setup` profile. */
+export type ProfileSetupWith = 'sign_in' | 'sign_in_code' | 'admin_pin';
+
+/** One tile of the "Who's playing?" picker (`GET /shared-device`). */
+export interface PickerProfile {
+  member_id: number;
+  nickname: string;
+  avatar: string | null;
+  role: MemberRole;
+  age_band: AgeBand;
+  is_child: boolean;
+  /** The member's unlocked world, else their default (tints the tile). */
+  theme: ThemeKey | (string & {});
+  lock: ProfileLock;
+  /** Only for `setup`: `["sign_in"]` (adult) or `["sign_in_code", "admin_pin"]` (Classroom student). */
+  setup_with: ProfileSetupWith[];
+  /** A family-plan child or teen whose PIN an admin set: a parent's PIN also unlocks it. */
+  admin_pin_unlocks: boolean;
+  locked_until: string | null;
+}
+
+/** `GET /shared-device` (device key). */
+export interface SharedDevicePicker {
+  shared_device: SharedDevice;
+  family: { id: number; name: string; tier: FamilyTier };
+  auto_lock_minutes: number;
+  profiles: PickerProfile[];
+}
+
+/** `POST /shared-device/switch`. */
+export interface SwitchProfileBody {
+  member_id: number;
+  pin?: string;
+  /** With `admin_pin_unlocks`: the adult admin whose PIN is typed in `pin`. */
+  unlock_member_id?: number;
+}
+
+/** `POST /shared-device/setup-pin`: a Classroom student's first PIN with a teacher's PIN. */
+export interface SetupPinBody {
+  member_id: number;
+  unlock_member_id: number;
+  unlock_pin: string;
+  pin: string;
+  pin_confirmation: string;
+}
+
+/** `PUT /me/pin`. `current_pin` only when a PIN exists and the token isn't fresh. */
+export interface UpdateMyPinBody {
+  pin: string;
+  pin_confirmation: string;
+  current_pin?: string;
+}
+
+/** `PUT /family/members/{member}/pin` (admin, family-plan child or teen). */
+export interface SetMemberPinBody {
+  pin: string;
+  pin_confirmation: string;
+}
+
+/** `POST /family/shared-devices` (adult admin). */
+export interface CreateSharedDeviceBody {
+  name: string;
+  current_pin: string;
+}
+
+/** `POST /family/shared-devices` → 201. The key is shown once. */
+export interface CreatedSharedDevice {
+  shared_device: SharedDevice;
+  device_key: string;
+}
+
+/** `PATCH /family/shared-devices/{id}`. */
+export interface RenameSharedDeviceBody {
+  name: string;
 }

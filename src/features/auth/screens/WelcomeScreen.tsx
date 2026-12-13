@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text as RNText, View } from 'react-native';
 
 import { SocialSignIn } from '@/features/auth/social/SocialSignIn';
 import { type SignupIntent, signupHref, useSignupIntent } from '@/features/onboarding/signupIntent';
 import { useAppStatus } from '@/store/appStatus';
+import { useSharedDevice } from '@/store/sharedDevice';
 import { Appear, Button, Card, Screen, Text, useTheme, withAlpha } from '@/ui';
 
 const HERO = ['🦉', '🦊', '🐼', '🦁'];
@@ -31,6 +33,20 @@ export function WelcomeScreen() {
     clearIntent();
     router.push(path);
   };
+  const sharedKey = useSharedDevice((s) => s.key);
+  const signInNext = useSharedDevice((s) => s.signInNext);
+
+  // A shared device opens on "Who's playing?" instead. "Forgot PIN?" on a personal device signed
+  // out to sign in again: open the sign-in screen once.
+  useEffect(() => {
+    if (sharedKey) {
+      router.replace('/who');
+      return;
+    }
+    if (!signInNext) return;
+    useSharedDevice.getState().setSignInNext(false);
+    router.push('/login');
+  }, [sharedKey, signInNext]);
 
   return (
     <Screen contentStyle={styles.content}>

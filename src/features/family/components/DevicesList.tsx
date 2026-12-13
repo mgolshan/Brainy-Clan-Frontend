@@ -61,7 +61,7 @@ function DeviceRow({
 
   return (
     <ListRow
-      title={device.name}
+      title={device.shared_device_id ? `${device.name} ${t('devices.shared')}` : device.name}
       subtitle={subtitle}
       chevron={false}
       leading={

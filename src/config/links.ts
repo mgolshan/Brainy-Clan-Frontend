@@ -34,7 +34,13 @@ export const WEBSITE_LINKS = {
  * Articles of the "How to play" help center (`/help`, backend `resources/help/*.php`) the app
  * links to. The ids are the page anchors; the backend's WebsiteTest checks they exist.
  */
-export const HELP_ANCHORS = ['invite-kids', 'sign-in-code', 'family-chat'] as const;
+export const HELP_ANCHORS = [
+  'invite-kids',
+  'sign-in-code',
+  'family-chat',
+  'shared-device',
+  'profile-pin',
+] as const;
 export type HelpAnchor = (typeof HELP_ANCHORS)[number];
 
 /**

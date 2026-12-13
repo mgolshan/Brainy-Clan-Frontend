@@ -18,6 +18,7 @@ export async function requestPushPermission(): Promise<PushPermissionState> {
   return { status: 'unsupported', canAskAgain: false };
 }
 export async function unregisterPushToken(): Promise<void> {}
+export function forgetSentPushToken(): void {}
 export function addTokenChangeListener(): () => void {
   return () => undefined;
 }

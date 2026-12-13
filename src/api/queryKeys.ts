@@ -26,6 +26,10 @@ export const queryKeys = {
   /** `GET /family/members/{member}/worlds` (admin): that member's world catalog. */
   memberWorlds: (memberId: number) => ['family', 'members', memberId, 'worlds'] as const,
   memberDevices: (memberId: number) => ['family', 'members', memberId, 'devices'] as const,
+  /** `GET /family/shared-devices` (admin): the family's shared devices. */
+  sharedDevices: ['family', 'shared-devices'] as const,
+  /** `GET /shared-device` (device key): the "Who's playing?" picker of this shared device. */
+  sharedDevicePicker: ['shared-device', 'picker'] as const,
   memberNotificationPreferences: (memberId: number) =>
     ['family', 'members', memberId, 'notification-preferences'] as const,
   leaderboard: (period: LeaderboardPeriod) => ['family', 'leaderboard', period] as const,

@@ -7,6 +7,7 @@ import { handOffForgotEmail } from '@/features/auth/forgotPassword';
 import { useLogin } from '@/features/auth/hooks';
 import { useLockout } from '@/features/auth/lockout';
 import { SocialSignIn } from '@/features/auth/social/SocialSignIn';
+import { SharedSignInNote } from '@/features/sharedDevice/components/SharedSignInNote';
 import { formErrors } from '@/lib/formErrors';
 import { Button, Card, Screen, Text, TextField } from '@/ui';
 
@@ -36,6 +37,7 @@ export function LoginScreen() {
 
   return (
     <Screen title={t('login.title')} subtitle={t('login.subtitle')} back>
+      <SharedSignInNote />
       <SocialSignIn divider="bottom" />
       <Card style={{ gap: 14 }} padding="lg">
         <TextField

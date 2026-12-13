@@ -28,6 +28,7 @@ Milestones are defined in `docs/PLAN.md`.
 | Owner age rules (app)             | Built 2026-11-20 (checks green; typed against the `owner_too_young` / `min_owner_age` contract, backend built in parallel)                                          | Family owner 16+ (create family), Classroom owner 18+ (paywall), sign-up copy 16+; 2026-11-21: one 18 rule for every plan                                                                      |
 | Two sign-up doors (app)           | Built 2026-11-21 (checks green; app-only, no server contract change; not run against a server yet)                                                                  | Welcome "I'm a parent" / "I'm a teacher", teacher framing + 18+ hint on register, class name on create-family, Classroom paywall preselect, Home "Finish setting up your class" card           |
 | FTUE warm-up game (app)           | Built 2026-12-12 (checks green; typed against API.md "Warm-up game (FTUE)", backend built in parallel; not run against a server)                                    | Checklist "first game" starts a 2-question warm-up, quick header intro, short finish; falls back to the category picker                                                                        |
+| Shared devices and PINs (app)     | Built 2026-12-12 (checks green; typed against API.md "Shared devices and profile PINs", backend built in parallel; not run against a server)                        | "Who's playing?" picker, PIN pad, full switch with state reset, auto-lock, Family/Class device on Profile + Family tab, My PIN, member PIN tools                                               |
 
 ## Next up
 
@@ -545,6 +546,55 @@ themes (light/dark).
   splash (blue `#1D6FD8`, dark `#10233F`). `npx expo-doctor` 21/21; `npx expo config --type public`.
 
 ## Log
+
+### 2026-12-12 Family device ("Class device") and profile PINs (app)
+
+- Contract: API.md "Shared devices and profile PINs (contract 2026-12-12)" (backend built in
+  parallel, the app is not run against it yet). Types for every endpoint, Member `pin`, AuthPayload
+  / `me` `shared_device`, Policy `shared_devices`, devices `shared_device_id` and the 9 new error
+  codes (`errorMessage`; `ApiError.attemptsLeft` from `attempts_left`).
+- Device key: `src/store/sharedDevice.ts`, same secure storage as the token (web: local storage).
+  `apiRequest` sends `X-Shared-Device-Key` to `/shared-device*` (without the bearer token) and to
+  `/auth/login|code|social/*`; 401 `shared_device_invalid` forgets the key (→ welcome).
+- Routing (`app/_layout.tsx`): signed out with a key → `/who` (picker, in `(auth)`; Welcome
+  redirects there too); a token keeps the member signed in; 401 / 12 h expiry / auto-lock / Switch
+  player → picker. An adult or Classroom member signed in on a shared device without a PIN gets
+  the mandatory `/create-pin` (`PUT /me/pin`, fresh token, no current PIN).
+- Picker (`src/features/sharedDevice/screens/PickerScreen.tsx`): tiles drawn in each member's
+  own world (`ProfileTile`: nested ThemeProvider), lock / "New" / "Locked" badges, one button per
+  tile for screen readers, search from 13 profiles (accents ignored), 3 columns on phones, wider
+  tiles at text scale 1.6. Steps: own PIN; "Parent? Use your PIN" (`unlock_member_id`, parents =
+  admins with `lock: "pin"`); adult setup → sign-in / sign-in code screens (with a note); student
+  setup → code card or teacher's PIN, then the student's new PIN twice (`POST /shared-device/setup-pin`;
+  a wrong teacher PIN goes back to that step).
+- `PinPad` (dots only, 4–8 digits, delete, submit from 4, shake + haptic on `pin_incorrect` with
+  "N tries left", countdown on `pin_locked` / `locked_until`, web keyboard), `NewPinFlow` (type twice,
+  client check of the same rule as the server — `pin.ts` — and the server 422 message wins). Compact
+  layout below 720 dp so the whole pad fits on 375×647.
+- Full switch: `beginSwitch` → `resetMemberState` (new, also used on sign-out: query cache, pending
+  mutations, answer queue, game/chat drafts, chat outbox, support draft, sign-up intent, referral,
+  FTUE tips, push "sent" flag) → "Loading Sam's world…" (`SwitchingScreen`, replaces the stack, waits
+  for `/me`, min 0.7 s) → new token (not "fresh"). Push registers again per token.
+- Switch player (Home header, Profile card; replaces Sign out on a shared device) and auto-lock
+  (`autoLock.ts`: idle `policy.shared_devices.auto_lock_minutes`, fallback the picker's, or back from
+  the background after that long; held while an answer is scored and while mutations run) both send
+  waiting answers (≤ 3 s), then `POST /auth/logout`.
+- Profile: "Family device" / "Class device" (adult admins = admin + `purchases_allowed`): name
+  (default "Living room tablet" / "Class tablet"), create a PIN first if needed (the new PIN also
+  confirms), confirm with `current_pin`, limit notice; on the device: rename, "Turn off family device"
+  (two taps; forgets the key → welcome). "My PIN": set / change (current PIN unless the sign-in is
+  under 10 min old), "Forgot PIN?" → sign out and open the sign-in screen; family child/teen: "A
+  parent manages your PIN". Member edit: PIN section (family child/teen Set/Change/Remove, Classroom
+  student Reset, other adult Clear, lock time). Family tab: "Family devices" list with who plays now,
+  rename, turn off; devices list shows "(shared)". Help links `shared-device`, `profile-pin`.
+- `/dev/shared` preview (sample family + class of 37). Screenshots (headless Edge, 390×763 and 375×647,
+  modern/space/jungle/castle/sea/midnight/playful, en/fr, light/dark, text 1.6, 1024×768):
+  scratchpad `shared-device/`. Tests: `src/features/sharedDevice/__tests__/` (PIN rule, pad, picker
+  per lock type and flows, switch reset, auto-lock with fake timers + AppState, key forgotten,
+  profile / member / family sections).
+- To check with the real backend: the whole flow on a tablet (Expo Go is fine; push re-registration
+  needs a dev build), `shared_device_invalid` after turning a device off from another phone, the 12 h
+  expiry, and the 10-minute "fresh token" window after "Forgot PIN?".
 
 ### 2026-12-12 Board games fit small phones: shared board layout + grid games (app)
 

@@ -16,14 +16,16 @@ import {
 
 /**
  * While signed in: send the push token if permission was already granted (never prompts) and
- * re-send it when it changes. Silently does nothing on web, in Expo Go or without an EAS project.
+ * re-send it when it changes. Pass the auth token: a new sign-in (e.g. another player on a
+ * shared device) registers again for the new token. Silently does nothing on web, in Expo Go or
+ * without an EAS project.
  */
-export function usePushRegistration(signedIn: boolean) {
+export function usePushRegistration(authToken: string | null) {
   useEffect(() => {
-    if (!signedIn) return;
+    if (!authToken) return;
     void registerIfGranted();
     return addTokenChangeListener();
-  }, [signedIn]);
+  }, [authToken]);
 }
 
 /** Push `data` → route. Unknown types open nothing. */

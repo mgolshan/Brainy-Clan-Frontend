@@ -8,7 +8,13 @@ interface SessionState {
   token: string | null;
   /** True once the token has been read back from secure storage. */
   hydrated: boolean;
-  setToken: (token: string | null) => void;
+  /**
+   * When this token came from a real sign-in (login, code, social, join, register) in this app
+   * run; null after a shared-device switch or a restart. Such a token is "fresh" for 10 minutes:
+   * `PUT /me/pin` then needs no current PIN (the "Forgot PIN?" path). Not persisted.
+   */
+  signedInAt: number | null;
+  setToken: (token: string | null, options?: { fresh?: boolean }) => void;
   clear: () => void;
 }
 
@@ -17,8 +23,9 @@ export const useSession = create<SessionState>()(
     (set) => ({
       token: null,
       hydrated: false,
-      setToken: (token) => set({ token }),
-      clear: () => set({ token: null }),
+      signedInAt: null,
+      setToken: (token, options) => set({ token, signedInAt: options?.fresh ? Date.now() : null }),
+      clear: () => set({ token: null, signedInAt: null }),
     }),
     {
       // SecureStore keys may only contain alphanumerics, ".", "-" and "_".

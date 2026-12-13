@@ -22,11 +22,19 @@ import { store as purchasesStore } from '@/features/billing/store';
 import { unregisterPushToken } from '@/features/notifications/push';
 import { useSession } from '@/store/session';
 
-/** Store the token and seed the `me` cache from an AuthPayload. */
-export function applyAuth(payload: AuthPayload) {
+/**
+ * Store the token and seed the `me` cache from an AuthPayload. `fresh`: the token comes from a
+ * real sign-in, not a shared-device switch (see `useSession.signedInAt`).
+ */
+export function storeAuthPayload(payload: AuthPayload, fresh: boolean) {
   const { token, ...me } = payload;
   queryClient.setQueryData<MePayload>(queryKeys.me, me);
-  useSession.getState().setToken(token);
+  useSession.getState().setToken(token, { fresh });
+}
+
+/** A real sign-in's AuthPayload (login, code, social, join, register). */
+export function applyAuth(payload: AuthPayload) {
+  storeAuthPayload(payload, true);
 }
 
 /**

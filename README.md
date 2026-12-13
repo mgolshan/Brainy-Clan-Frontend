@@ -128,6 +128,12 @@ Once the backend is running and seeded (see the backend README):
   and reload. Don't tap **Sign out** in the app with a demo token — that revokes it (re-run
   `php artisan db:seed --class=DemoFamilySeeder` in the backend to restore it); remove the
   `brainyclan.session` entry instead.
+- **Family device (one tablet for everyone)**: sign in as Mom → **Profile** → **Family device** →
+  **Turn on** (create Mom's PIN if asked, 4–8 digits, not `1234`-style). The app then opens on
+  **Who's playing?**: Sam is an open profile, give Alex a PIN from Family → Alex → **PIN**, and Dad
+  sets up his own PIN by signing in as `dad@brainyclan.test`. **Switch player** goes back to the
+  picker (it also locks itself after 5 idle minutes). To preview the screens without a backend,
+  open `http://localhost:8081/dev/shared` (dev builds only; sample family and a class of 37).
 
 Each sign-in adds a device to the member's list (Profile → **My devices**); sign out the ones
 you don't need.

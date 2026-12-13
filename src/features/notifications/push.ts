@@ -126,6 +126,14 @@ export async function unregisterPushToken(): Promise<void> {
   sentToken = null;
 }
 
+/**
+ * Forget which push token was sent: the next `registerIfGranted` sends it again. Called when the
+ * signed-in member changes (a shared-device switch), so the new member's token row gets it.
+ */
+export function forgetSentPushToken(): void {
+  sentToken = null;
+}
+
 /** Re-send when the OS rotates the push token. */
 export function addTokenChangeListener(): () => void {
   if (!isPushSupported()) return () => undefined;

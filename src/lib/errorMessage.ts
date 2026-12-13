@@ -86,6 +86,26 @@ export function errorMessage(error: unknown, t: TFunction): string {
       return t('errors.ownerTooYoung', {
         age: ownerTooYoungMinAge(error) ?? MIN_FAMILY_OWNER_AGE,
       });
+    case 'pin_incorrect':
+      // PIN pads show "Wrong PIN. N tries left." instead (`wrongPinMessage`).
+      return t('errors.pinIncorrect');
+    case 'pin_locked':
+      // PIN pads show a live countdown instead (`usePinLock`).
+      return t('errors.pinLocked');
+    case 'pin_setup_required':
+      return t('errors.pinSetupRequired');
+    case 'pin_setup_unavailable':
+      return t('errors.pinSetupUnavailable');
+    case 'pin_managed_by_admin':
+      return t('errors.pinManagedByAdmin');
+    case 'pin_managed_by_member':
+      return t('errors.pinManagedByMember');
+    case 'shared_device_invalid':
+      return t('errors.sharedDeviceInvalid');
+    case 'shared_device_limit_reached':
+      return t('errors.sharedDeviceLimitReached');
+    case 'already_shared_device':
+      return t('errors.alreadySharedDevice');
     case 'login_locked':
       // Screens with a sign-in form show a live countdown instead (`useLockout`).
       return t('errors.loginLocked');

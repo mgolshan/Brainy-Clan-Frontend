@@ -12,6 +12,7 @@ import { MemberRoleSwitch } from '@/features/family/components/MemberRoleSwitch'
 import { useFamily, useRemoveMember, useUpdateMember } from '@/features/family/hooks';
 import { AccessibilityEditor } from '@/features/profile/AccessibilityEditor';
 import { AvatarPicker } from '@/features/profile/AvatarPicker';
+import { MemberPinSection } from '@/features/sharedDevice/components/MemberPinSection';
 import { canPurchasePlan } from '@/features/worlds/catalog';
 import { useMemberWorlds } from '@/features/worlds/hooks';
 import { goBack } from '@/lib/navigation';
@@ -158,6 +159,11 @@ function Editor({ member, ownerUserId }: { member: Member; ownerUserId: number }
         />
       </Card>
       <MemberEmailLogin member={member} />
+      <MemberPinSection
+        member={member}
+        tier={me?.family?.tier}
+        isSelf={member.id === me?.member?.id}
+      />
       <DevicesList memberId={member.id} />
 
       <MemberRoleSwitch member={member} isOwner={isOwner} isSelf={member.id === me?.member?.id} />

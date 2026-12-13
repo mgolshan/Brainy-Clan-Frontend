@@ -13,6 +13,8 @@ import { ClassroomSetupCard } from '@/features/onboarding/components/ClassroomSe
 import { GettingStartedCard } from '@/features/onboarding/components/GettingStartedCard';
 import { ResumeGameCard } from '@/features/play/components/ResumeGameCard';
 import { useMeStats } from '@/features/profile/hooks';
+import { SwitchPlayerButton } from '@/features/sharedDevice/components/SwitchPlayerButton';
+import { useOnSharedDevice } from '@/features/sharedDevice/hooks';
 import { formatNumber } from '@/lib/format';
 import {
   Appear,
@@ -76,6 +78,7 @@ export function HomeScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const me = useMe().data;
+  const onSharedDevice = useOnSharedDevice();
   const stats = useMeStats();
   const board = useLeaderboard('week');
   const goals = useGoals();
@@ -86,6 +89,7 @@ export function HomeScreen() {
 
   return (
     <Screen
+      headerRight={onSharedDevice ? <SwitchPlayerButton compact /> : undefined}
       onRefresh={() => {
         void stats.refetch();
         void board.refetch();
