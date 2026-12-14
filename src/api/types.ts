@@ -61,6 +61,10 @@ export type ApiErrorCode =
   | 'shared_device_invalid'
   | 'shared_device_limit_reached'
   | 'already_shared_device'
+  // Family round (contract 2026-12-13)
+  | 'round_content_unavailable'
+  | 'round_turn_mismatch'
+  | 'round_not_active'
   | 'not_found';
 
 /** Error body: `errors` only on 422. */
@@ -75,6 +79,11 @@ export interface ApiErrorBody {
   retry_after?: number;
   /** `pin_incorrect` (422): wrong PINs left before the next lock. */
   attempts_left?: number;
+  /**
+   * Family round (contract 2026-12-13): the player a `pin_incorrect` / `pin_locked` /
+   * `pin_setup_required` / `round_content_unavailable` error is about.
+   */
+  member_id?: number;
   /**
    * `owner_too_young` (403): the minimum owner age that was missed (18 to create a family or
    * own a Classroom plan).
@@ -310,6 +319,17 @@ export interface Policy {
    * picker, and the tier's limit of shared devices. Optional until every backend serves it.
    */
   shared_devices?: { auto_lock_minutes: number; max: number };
+  /**
+   * Family round (contract 2026-12-13): most players in one round (global setting, 2–6) and the
+   * allowed turns per player. Optional until every backend serves it.
+   */
+  family_round?: FamilyRoundPolicy;
+}
+
+/** Policy `family_round`. */
+export interface FamilyRoundPolicy {
+  max_players: number;
+  turns_per_player: number[];
 }
 
 /** Policy `ad_request`: AdMob `requestNonPersonalizedAdsOnly`, `tagForUnderAgeOfConsent`, `maxAdContentRating`. */
@@ -735,7 +755,7 @@ export type SessionStatus = 'active' | 'redemption' | 'failed' | 'completed' | '
  * `normal` game, or the FTUE `warmup` (API.md "Warm-up game (FTUE, 2026-12-12)"): a couple of
  * easy multiple-choice items that completes after the last answer, right or wrong.
  */
-export type SessionMode = 'normal' | 'warmup';
+export type SessionMode = 'normal' | 'warmup' | 'family_round';
 
 export interface PlaySession {
   id: number;
@@ -1648,4 +1668,91 @@ export interface CreatedSharedDevice {
 /** `PATCH /family/shared-devices/{id}`. */
 export interface RenameSharedDeviceBody {
   name: string;
+}
+
+// ---------------------------------------------------------------------------
+// Family round ("Pass the tablet", contract 2026-12-13)
+// ---------------------------------------------------------------------------
+
+export type RoundStatus = 'active' | 'completed' | 'abandoned';
+
+/** Whose turn it is (`null` unless the round is `active`). `turn` is 1-based. */
+export interface RoundTurn {
+  member_id: number;
+  round_item_id: number;
+  turn: number;
+  /** Players × `turns_per_player`. */
+  of: number;
+}
+
+/** One player of a round, in turn order. `points` = points earned in this round. */
+export interface RoundPlayer {
+  member_id: number;
+  nickname: string;
+  avatar: string | null;
+  /** The player's unlocked world, else their default (each turn shows in it). */
+  theme: ThemeKey | (string & {});
+  answered: number;
+  correct: number;
+  points: number;
+}
+
+export interface Round {
+  id: number;
+  status: RoundStatus;
+  turns_per_player: number;
+  /** `null` = Mix. */
+  category_id: number | null;
+  started_by_member_id: number;
+  current_turn: RoundTurn | null;
+  players: RoundPlayer[];
+  started_at: string;
+  completed_at: string | null;
+}
+
+/** A round item (answers stripped, like a session item). `is_correct` once answered. */
+export interface RoundItem<TPayload = unknown> {
+  id: number;
+  turn: number;
+  member_id: number;
+  category_id: number;
+  type: string;
+  points: number;
+  payload: TPayload;
+  answered: boolean;
+  is_correct: boolean | null;
+}
+
+export interface RoundPayload {
+  round: Round;
+  items: RoundItem[];
+}
+
+/** `POST /family-rounds` player: `pin` only for a player who needs one. */
+export interface RoundPlayerInput {
+  member_id: number;
+  pin?: string;
+}
+
+/** `POST /family-rounds`. `category_id` null or absent = Mix. */
+export interface StartRoundBody {
+  players: RoundPlayerInput[];
+  turns_per_player?: number;
+  category_id?: number | null;
+}
+
+/** `POST /family-rounds/{round}/answers`. */
+export interface RoundAnswerBody {
+  round_item_id: number;
+  response: unknown;
+  time_ms: number;
+}
+
+/** `POST /family-rounds/{round}/answers` → the verdict and the updated round. */
+export interface RoundAnswerResult {
+  is_correct: boolean;
+  correct_response: unknown;
+  explanation: string | null;
+  points_awarded: number;
+  round: Round;
 }

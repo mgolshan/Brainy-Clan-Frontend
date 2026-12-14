@@ -69,7 +69,10 @@
     "pinManagedByMember": "Students choose their own PIN. You can reset it so they make a new one.",
     "sharedDeviceInvalid": "This device is no longer shared. Sign in to continue.",
     "sharedDeviceLimitReached": "Your plan has no room for another shared device. Turn one off first.",
-    "alreadySharedDevice": "This device is already shared."
+    "alreadySharedDevice": "This device is already shared.",
+    "roundContentUnavailable": "There are no questions for one of the players right now.",
+    "roundTurnMismatch": "The round has moved on to another turn.",
+    "roundNotActive": "This round is over."
   },
   "update": {
     "title": "Time for an update",
@@ -2090,5 +2093,96 @@
     "lockedUntil": "Locked after too many wrong PINs until {{time}}.",
     "confirmClear": "Tap again to confirm",
     "setFor": "New PIN for {{name}}"
+  },
+  "round": {
+    "familyTitle": "Family round",
+    "classTitle": "Class round",
+    "card": {
+      "familyBody": "Pass the device around: everyone answers questions at their own level.",
+      "classBody": "Pass the tablet around: each student answers questions at their own level.",
+      "setUp": "Set up a round",
+      "familyContinue": "Continue the family round",
+      "classContinue": "Continue the class round",
+      "progress": "Turn {{turn}} of {{of}} · {{name}} is next",
+      "stopConfirm": "Tap again to stop"
+    },
+    "setup": {
+      "familySubtitle": "Take turns on this device. Everyone gets questions at their own level, and every point goes to their own account.",
+      "classSubtitle": "Take turns on this tablet. Each student gets questions at their own level, and every point goes to their own account.",
+      "players": "Who's playing?",
+      "playersHint": "Tap the players in turn order.",
+      "count": "Players: {{count}} / {{max}}",
+      "full": "A round has room for {{max}} players.",
+      "needMore": "Pick at least 2 players.",
+      "turns": "Questions per player",
+      "turnsA11y_one": "{{count}} question each",
+      "turnsA11y_other": "{{count}} questions each",
+      "topic": "Topic",
+      "mix": "Mix",
+      "mixHint": "A bit of everything. If a topic doesn't suit a player, they get a mix.",
+      "start": "Start the round",
+      "a11yAdd": "{{name}}. Tap to add to the round.",
+      "a11yRemove": "{{name}}, player {{order}}. Tap to remove.",
+      "familyHelp": "How does a family round work?",
+      "classHelp": "How does a class round work?",
+      "alone": "Invite someone to your family to play together.",
+      "tooFew": "Only one player is left. Add another player to start."
+    },
+    "pin": {
+      "title": "{{name}}, type your PIN",
+      "body": "Only {{name}} types it. It lets {{name}} join this round.",
+      "needed": "{{name}} needs their PIN to join.",
+      "remove": "Play without {{name}}",
+      "back": "Back to the players"
+    },
+    "setupNeeded": {
+      "title": "{{name}} needs a PIN first",
+      "body": "{{name}} creates a PIN in Profile → My PIN on their own device. Then they can join the next round."
+    },
+    "noContent": {
+      "title": "No questions for {{name}} right now",
+      "body": "We couldn't find questions that suit {{name}}. You can play without {{name}} this time."
+    },
+    "pass": {
+      "first": "{{name}}'s turn!",
+      "title": "Pass to {{name}}!",
+      "turn": "Turn {{turn}} of {{of}}",
+      "hint": "No peeking! The question stays hidden until {{name}} taps the button.",
+      "show": "I'm {{name}} — show my question",
+      "caughtUp": "The round had moved on. Here's whose turn it is now.",
+      "a11y": "{{name}}'s turn. Turn {{turn}} of {{of}}. Pass the device to {{name}}.",
+      "scores": "Scores so far"
+    },
+    "turnOf": "{{name}}'s turn",
+    "next": "Next: {{name}}",
+    "seeScores": "See the scores",
+    "stop": {
+      "button": "Stop the round",
+      "title": "Stop the round?",
+      "body": "Points already won stay.",
+      "keep": "Keep playing"
+    },
+    "results": {
+      "title": "What a round!",
+      "tie": "Tie!",
+      "allTied": "It's a tie! Everyone scored the same. Great teamwork!",
+      "winner": "{{name}} takes first place!",
+      "sharedWin": "{{names}} share first place!",
+      "kind": "Well played, everyone! Every point went to each player's own account.",
+      "points_one": "{{count}} pt",
+      "points_other": "{{count}} pts",
+      "right": "Right answers: {{correct}}/{{answered}}",
+      "rankA11y_one": "{{name}}, place {{rank}}: {{count}} point, {{correct}} of {{answered}} right.",
+      "rankA11y_other": "{{name}}, place {{rank}}: {{count}} points, {{correct}} of {{answered}} right.",
+      "tieA11y": "Tied with another player.",
+      "podium": "Podium",
+      "playAgain": "Play again",
+      "stoppedTitle": "Round stopped",
+      "stoppedBody": "Points already won stay. Well played, everyone!"
+    },
+    "stuck": {
+      "title": "This question can't be shown",
+      "body": "Refresh to continue the round."
+    }
   }
 }

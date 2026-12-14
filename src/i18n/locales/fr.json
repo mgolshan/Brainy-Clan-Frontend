@@ -69,7 +69,10 @@
     "pinManagedByMember": "Les élèves choisissent leur propre code PIN. Tu peux le réinitialiser pour qu’ils en créent un nouveau.",
     "sharedDeviceInvalid": "Cet appareil n’est plus partagé. Connecte-toi pour continuer.",
     "sharedDeviceLimitReached": "Ton forfait n’a plus de place pour un autre appareil partagé. Désactives-en un d’abord.",
-    "alreadySharedDevice": "Cet appareil est déjà partagé."
+    "alreadySharedDevice": "Cet appareil est déjà partagé.",
+    "roundContentUnavailable": "Il n’y a pas de questions pour l’un des joueurs pour l’instant.",
+    "roundTurnMismatch": "La partie est passée à un autre tour.",
+    "roundNotActive": "Cette partie est terminée."
   },
   "update": {
     "title": "C'est l'heure de la mise à jour",
@@ -2177,5 +2180,99 @@
     "lockedUntil": "Bloqué après trop de codes PIN incorrects jusqu’à {{time}}.",
     "confirmClear": "Touche encore pour confirmer",
     "setFor": "Nouveau code PIN pour {{name}}"
+  },
+  "round": {
+    "familyTitle": "Partie en famille",
+    "classTitle": "Partie en classe",
+    "card": {
+      "familyBody": "Faites tourner l’appareil : chacun répond à des questions de son niveau.",
+      "classBody": "Faites tourner la tablette : chaque élève répond à des questions de son niveau.",
+      "setUp": "Préparer une partie",
+      "familyContinue": "Reprendre la partie en famille",
+      "classContinue": "Reprendre la partie en classe",
+      "progress": "Tour {{turn}} sur {{of}} · Au tour de {{name}}",
+      "stopConfirm": "Touche encore pour arrêter"
+    },
+    "setup": {
+      "familySubtitle": "Jouez chacun votre tour sur cet appareil. Chacun reçoit des questions de son niveau, et chaque point va sur son propre compte.",
+      "classSubtitle": "Jouez chacun votre tour sur cette tablette. Chaque élève reçoit des questions de son niveau, et chaque point va sur son propre compte.",
+      "players": "Qui joue ?",
+      "playersHint": "Touche les joueurs dans l’ordre de passage.",
+      "count": "Joueurs : {{count}} / {{max}}",
+      "full": "Une partie accueille {{max}} joueurs au maximum.",
+      "needMore": "Choisis au moins 2 joueurs.",
+      "turns": "Questions par joueur",
+      "turnsA11y_one": "{{count}} question chacun",
+      "turnsA11y_many": "{{count}} questions chacun",
+      "turnsA11y_other": "{{count}} questions chacun",
+      "topic": "Thème",
+      "mix": "Mélange",
+      "mixHint": "Un peu de tout. Si un thème ne convient pas à un joueur, il reçoit un mélange.",
+      "start": "Lancer la partie",
+      "a11yAdd": "{{name}}. Touche pour l’ajouter à la partie.",
+      "a11yRemove": "{{name}}, joueur {{order}}. Touche pour le retirer.",
+      "familyHelp": "Comment fonctionne une partie en famille ?",
+      "classHelp": "Comment fonctionne une partie en classe ?",
+      "alone": "Invite quelqu’un dans ta famille pour jouer ensemble.",
+      "tooFew": "Il ne reste qu’un joueur. Ajoute un autre joueur pour commencer."
+    },
+    "pin": {
+      "title": "{{name}}, tape ton code PIN",
+      "body": "Seul {{name}} le tape. Il permet à {{name}} de rejoindre cette partie.",
+      "needed": "{{name}} doit taper son code PIN pour jouer.",
+      "remove": "Jouer sans {{name}}",
+      "back": "Retour aux joueurs"
+    },
+    "setupNeeded": {
+      "title": "{{name}} doit d’abord créer un code PIN",
+      "body": "{{name}} crée un code PIN dans Profil → Mon code PIN sur son propre appareil. Ensuite, {{name}} pourra rejoindre la prochaine partie."
+    },
+    "noContent": {
+      "title": "Pas de questions pour {{name}} pour l’instant",
+      "body": "Nous n’avons pas trouvé de questions adaptées à {{name}}. Vous pouvez jouer sans {{name}} cette fois."
+    },
+    "pass": {
+      "first": "Au tour de {{name}} !",
+      "title": "Passe à {{name}} !",
+      "turn": "Tour {{turn}} sur {{of}}",
+      "hint": "On ne regarde pas ! La question reste cachée jusqu’à ce que {{name}} touche le bouton.",
+      "show": "C’est moi, {{name}} — voir ma question",
+      "caughtUp": "La partie avait avancé. Voici à qui c’est le tour.",
+      "a11y": "Au tour de {{name}}. Tour {{turn}} sur {{of}}. Passe l’appareil à {{name}}.",
+      "scores": "Scores pour l’instant"
+    },
+    "turnOf": "Au tour de {{name}}",
+    "next": "Suivant : {{name}}",
+    "seeScores": "Voir les scores",
+    "stop": {
+      "button": "Arrêter la partie",
+      "title": "Arrêter la partie ?",
+      "body": "Les points déjà gagnés sont conservés.",
+      "keep": "Continuer à jouer"
+    },
+    "results": {
+      "title": "Quelle partie !",
+      "tie": "Égalité !",
+      "allTied": "Égalité ! Tout le monde a le même score. Bravo à toute l’équipe !",
+      "winner": "{{name}} prend la première place !",
+      "sharedWin": "{{names}} partagent la première place !",
+      "kind": "Bien joué, tout le monde ! Chaque point est allé sur le compte de chaque joueur.",
+      "points_one": "{{count}} pt",
+      "points_many": "{{count}} pts",
+      "points_other": "{{count}} pts",
+      "right": "Bonnes réponses : {{correct}}/{{answered}}",
+      "rankA11y_one": "{{name}}, place {{rank}} : {{count}} point, {{correct}} bonnes réponses sur {{answered}}.",
+      "rankA11y_many": "{{name}}, place {{rank}} : {{count}} points, {{correct}} bonnes réponses sur {{answered}}.",
+      "rankA11y_other": "{{name}}, place {{rank}} : {{count}} points, {{correct}} bonnes réponses sur {{answered}}.",
+      "tieA11y": "À égalité avec un autre joueur.",
+      "podium": "Podium",
+      "playAgain": "Rejouer",
+      "stoppedTitle": "Partie arrêtée",
+      "stoppedBody": "Les points déjà gagnés sont conservés. Bien joué, tout le monde !"
+    },
+    "stuck": {
+      "title": "Cette question ne peut pas s’afficher",
+      "body": "Actualise pour continuer la partie."
+    }
   }
 }

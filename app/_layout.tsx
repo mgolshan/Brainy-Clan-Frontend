@@ -234,6 +234,8 @@ function RootNavigator() {
               redirectTo={landing}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="play/[session]" options={{ gestureEnabled: false }} />
+              <Stack.Screen name="family-round/index" />
+              <Stack.Screen name="family-round/[round]" options={{ gestureEnabled: false }} />
               <Stack.Screen name="category/[id]" />
               <Stack.Screen name="member/[id]" />
               <Stack.Screen name="invite" options={{ presentation: 'modal' }} />
@@ -262,6 +264,7 @@ function RootNavigator() {
               <Stack.Screen name="dev/games" />
               <Stack.Screen name="dev/play" />
               <Stack.Screen name="dev/shared" />
+              <Stack.Screen name="dev/round" />
             </Stack.Protected>
           </Stack>
         </View>

@@ -28,6 +28,8 @@ export class ApiError extends Error {
   readonly receivedAt: number;
   /** `pin_incorrect` (422): wrong PINs left before the next lock (body `attempts_left`). */
   readonly attemptsLeft: number | null;
+  /** Family round errors: the player the error is about (body `member_id`). */
+  readonly memberId: number | null;
 
   constructor(
     status: number,
@@ -50,6 +52,11 @@ export class ApiError extends Error {
         ? (body as { attempts_left?: unknown }).attempts_left
         : undefined;
     this.attemptsLeft = typeof attempts === 'number' && Number.isFinite(attempts) ? attempts : null;
+    const member =
+      typeof body === 'object' && body !== null
+        ? (body as { member_id?: unknown }).member_id
+        : undefined;
+    this.memberId = typeof member === 'number' && Number.isFinite(member) ? member : null;
   }
 
   /** True when the request never got an HTTP answer (offline, DNS, timeout...). */

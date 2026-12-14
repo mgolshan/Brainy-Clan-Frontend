@@ -6,6 +6,8 @@ import { isApiError } from '@/api/client';
 import type { LeaderboardEntry } from '@/api/types';
 import { useIsAdmin, useMe } from '@/features/auth/hooks';
 import { useLeaderboard } from '@/features/family/hooks';
+import { useCurrentRound } from '@/features/familyRound/api';
+import { FamilyRoundCard } from '@/features/familyRound/components/FamilyRoundCard';
 import { GoalCard } from '@/features/goals/components/GoalCard';
 import { pickMainGoal, useGoals } from '@/features/goals/hooks';
 import { useCurrentSession } from '@/features/play/api';
@@ -83,6 +85,7 @@ export function HomeScreen() {
   const board = useLeaderboard('week');
   const goals = useGoals();
   const current = useCurrentSession();
+  const currentRound = useCurrentRound();
   const isAdmin = useIsAdmin();
   const mainGoal = pickMainGoal(goals.data);
   const name = me?.member?.nickname ?? me?.user.display_name ?? '';
@@ -95,6 +98,7 @@ export function HomeScreen() {
         void board.refetch();
         void goals.refetch();
         void current.refetch();
+        void currentRound.refetch();
       }}
       refreshing={stats.isRefetching || board.isRefetching}>
       <View style={[styles.row, { gap: theme.spacing.md }]}>
@@ -211,6 +215,9 @@ export function HomeScreen() {
       ) : null}
 
       <ResumeGameCard compact />
+
+      {/* "Family round" (2+ active members) or "Continue the family round". */}
+      <FamilyRoundCard />
 
       <Button
         title={t('home.playNow')}

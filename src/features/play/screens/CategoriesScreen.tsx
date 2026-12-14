@@ -6,6 +6,8 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Category } from '@/api/types';
 import { useMeasuredWidth } from '@/challenges/useMeasuredWidth';
 import { useGoalMatching } from '@/features/goals/hooks';
+import { useCurrentRound } from '@/features/familyRound/api';
+import { FamilyRoundCard } from '@/features/familyRound/components/FamilyRoundCard';
 import { CoachMark } from '@/features/onboarding/components/CoachMark';
 import { categoryGoalMarker, goalMarkerText } from '@/features/goals/matching';
 import { useCategories, useCurrentSession } from '@/features/play/api';
@@ -121,6 +123,7 @@ export function CategoriesScreen() {
   const { t } = useTranslation();
   const categories = useCategories();
   const current = useCurrentSession();
+  const currentRound = useCurrentRound();
   const selection = useCategorySelection();
 
   return (
@@ -131,10 +134,12 @@ export function CategoriesScreen() {
       onRefresh={() => {
         void categories.refetch();
         void current.refetch();
+        void currentRound.refetch();
       }}
       refreshing={categories.isRefetching}>
       <CoachMark tip="tip_play" />
       <ResumeGameCard />
+      <FamilyRoundCard />
       {categories.isPending ? (
         <Loading fill={false} />
       ) : categories.isError ? (

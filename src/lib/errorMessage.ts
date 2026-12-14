@@ -106,6 +106,13 @@ export function errorMessage(error: unknown, t: TFunction): string {
       return t('errors.sharedDeviceLimitReached');
     case 'already_shared_device':
       return t('errors.alreadySharedDevice');
+    case 'round_content_unavailable':
+      // The round setup names the player instead (`roundErrorMessage`).
+      return t('errors.roundContentUnavailable');
+    case 'round_turn_mismatch':
+      return t('errors.roundTurnMismatch');
+    case 'round_not_active':
+      return t('errors.roundNotActive');
     case 'login_locked':
       // Screens with a sign-in form show a live countdown instead (`useLockout`).
       return t('errors.loginLocked');

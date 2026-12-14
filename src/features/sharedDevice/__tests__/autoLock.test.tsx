@@ -3,11 +3,16 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import {
   BUSY_RETRY_MS,
+  ROUND_IDLE_FACTOR,
+  effectiveIdleMinutes,
   holdAutoLock,
   idleExpired,
   isAutoLockHeld,
+  isAutoLockStretched,
   noteActivity,
+  stretchAutoLock,
   useAutoLock,
+  useAutoLockStretch,
   type AutoLockOptions,
 } from '@/features/sharedDevice/autoLock';
 
@@ -135,5 +140,79 @@ describe('useAutoLock', () => {
     expect(onLock).not.toHaveBeenCalled();
     expect(appStateListener).toBeNull();
     act(() => tree.unmount());
+  });
+});
+
+/** A family round screen: stretches the idle lock while `active`. */
+function RoundProbe({ active }: { active: boolean }) {
+  useAutoLockStretch(active);
+  return null;
+}
+
+describe('family round on screen (stretched idle lock)', () => {
+  it('waits 3 × the idle time instead of locking at the normal time', () => {
+    expect(ROUND_IDLE_FACTOR).toBe(3);
+    expect(effectiveIdleMinutes(5, true)).toBe(15);
+    expect(effectiveIdleMinutes(5, false)).toBe(5);
+    const onLock = jest.fn();
+    let round!: ReactTestRenderer;
+    act(() => {
+      round = create(<RoundProbe active />);
+    });
+    expect(isAutoLockStretched()).toBe(true);
+    const tree = mount({ onLock });
+    // The next player is getting ready: no lock at 5 or 14 minutes.
+    act(() => jest.advanceTimersByTime(minutes(14)));
+    expect(onLock).not.toHaveBeenCalled();
+    // A forgotten round still goes back to the picker.
+    act(() => jest.advanceTimersByTime(minutes(1) + 1000));
+    expect(onLock).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+    act(() => round.unmount());
+    expect(isAutoLockStretched()).toBe(false);
+  });
+
+  it('a touch during the round restarts the long clock', () => {
+    const onLock = jest.fn();
+    const release = stretchAutoLock();
+    const tree = mount({ onLock });
+    act(() => jest.advanceTimersByTime(minutes(10)));
+    act(() => noteActivity());
+    act(() => jest.advanceTimersByTime(minutes(10)));
+    expect(onLock).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(minutes(5) + 1000));
+    expect(onLock).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+    release();
+  });
+
+  it('back to the normal time once the round leaves the screen', () => {
+    const onLock = jest.fn();
+    let round!: ReactTestRenderer;
+    act(() => {
+      round = create(<RoundProbe active />);
+    });
+    const tree = mount({ onLock });
+    act(() => jest.advanceTimersByTime(minutes(6)));
+    expect(onLock).not.toHaveBeenCalled();
+    // Round over (scoreboard): already idle past 5 minutes → locks right away.
+    act(() => round.update(<RoundProbe active={false} />));
+    expect(onLock).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+    act(() => round.unmount());
+  });
+
+  it('the background keeps the normal time, also during a round', () => {
+    const onLock = jest.fn();
+    const release = stretchAutoLock();
+    const tree = mount({ onLock });
+    act(() => appStateListener?.('background'));
+    jest.setSystemTime(Date.now() + minutes(6));
+    act(() => appStateListener?.('active'));
+    expect(onLock).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+    release();
+    release(); // a second call is harmless
+    expect(isAutoLockStretched()).toBe(false);
   });
 });

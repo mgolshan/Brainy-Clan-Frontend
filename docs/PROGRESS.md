@@ -29,6 +29,7 @@ Milestones are defined in `docs/PLAN.md`.
 | Two sign-up doors (app)           | Built 2026-11-21 (checks green; app-only, no server contract change; not run against a server yet)                                                                  | Welcome "I'm a parent" / "I'm a teacher", teacher framing + 18+ hint on register, class name on create-family, Classroom paywall preselect, Home "Finish setting up your class" card           |
 | FTUE warm-up game (app)           | Built 2026-12-12 (checks green; typed against API.md "Warm-up game (FTUE)", backend built in parallel; not run against a server)                                    | Checklist "first game" starts a 2-question warm-up, quick header intro, short finish; falls back to the category picker                                                                        |
 | Shared devices and PINs (app)     | Built 2026-12-12 (checks green; typed against API.md "Shared devices and profile PINs", backend built in parallel; not run against a server)                        | "Who's playing?" picker, PIN pad, full switch with state reset, auto-lock, Family/Class device on Profile + Family tab, My PIN, member PIN tools                                               |
+| Family round (app)                | Built 2026-12-13 (checks green; typed against API.md "Family round", backend built in parallel; not run against a server)                                           | "Pass the tablet": Home/Play card + Continue, setup (players in tap order, 3/5 turns, Mix/topic, PINs per rule), pass screen, turns in each player's world, scoreboard                         |
 
 ## Next up
 
@@ -546,6 +547,61 @@ themes (light/dark).
   splash (blue `#1D6FD8`, dark `#10233F`). `npx expo-doctor` 21/21; `npx expo config --type public`.
 
 ## Log
+
+### 2026-12-13 Family round ("Pass the tablet", app)
+
+- Contract: API.md "Family round (contract 2026-12-13)" + PLAN.md decision "Family round" (backend
+  built in parallel; the app is not run against it yet, the API is mocked in tests). Types: Round,
+  RoundPlayer, RoundTurn, RoundItem, RoundPayload, start/answer bodies and results, Policy
+  `family_round`, session mode `family_round`, error codes `round_content_unavailable`,
+  `round_turn_mismatch`, `round_not_active` (`errorMessage`); `ApiError.memberId` from the body's
+  `member_id` (pin_* and round_content_unavailable errors in rounds). Query keys `currentRound`,
+  `familyRound(id)`.
+- Feature folder `src/features/familyRound/`: `api.ts` (5 endpoints, cache sync with "Continue",
+  404 on `/current` = no round), `model.ts` (pure: PIN need per player, tap-order selection,
+  max players 2–6 from the policy, turn helpers, fair ranking, podium, "Play again" preset),
+  `useFamilyRound.ts` (turn logic), screens `RoundSetupScreen` / `RoundPlayScreen`, components
+  `FamilyRoundCard`, `PassView`, `RoundResults`, `RoundChrome`. Routes `/family-round` (setup) and
+  `/family-round/[round]`; dev preview `/dev/round`.
+- Entry: "Family round" card on Home and the Play tab when the family has 2+ active members
+  ("Class round" in a Classroom); "Continue the family round" (players, progress, Continue, two-tap
+  "Stop the round") while `GET /family-rounds/current` returns one.
+- Setup: family members as "Who's playing?" tiles in each member's world (`ProfileTile` gained an
+  optional turn-order bubble and a11y label), me preselected, 2..`max_players`, order = tap order;
+  3 or 5 questions each; "Mix" or a top-level category. PINs: `pinNeed` follows the contract (me /
+  open child → nothing; admin-set child PIN → nothing for an adult admin = admin + `purchases_allowed`,
+  else their PIN; adults and Classroom members → their own PIN; no PIN yet → "needs a PIN first",
+  Profile → My PIN, "Play without Sam"). When the member's `pin` isn't visible (non-admin starter) a
+  child/teen is tried without a PIN; a `pin_incorrect` with `member_id` then asks that player
+  ("Sam needs their PIN to join", no "wrong PIN" text). Wrong PIN → "N tries left", `pin_locked` →
+  countdown, `round_content_unavailable` → "No questions for Sam right now"; each with "Play without
+  Sam". PINs live only in a ref until the round starts.
+- Turns: pass screen in the next player's world (big avatar, "Pass to Sam!" / first turn "Sam's
+  turn!", turn X of Y, small score strip, "I'm Sam — show my question"; announced to screen readers)
+  → the question with the normal challenge renderer, play fit (`usePlayScreenFit`), feedback panel,
+  sounds and haptics → "Next: Alex" / "See the scores". `round_turn_mismatch` → reload, continue at
+  `current_turn` from its pass screen ("The round had moved on…"); `round_not_active` → reload →
+  scoreboard or "Round stopped". Answers are not queued offline (an error shows, tap again).
+- Scoreboard: Celebration + world confetti (reduced motion respected), podium (shared places on the
+  same step with "Tie!"), every player's points and right answers, warm copy (no last place),
+  "Play again" (same players/turns/topic → setup, straight to the PINs) and "Done". X → "Stop the
+  round? Points already won stay." (`POST …/abandon`).
+- Shared device auto-lock: while a round is played on screen the idle lock waits 3× longer
+  (`ROUND_IDLE_FACTOR`, 5 → 15 min: the next player may take a while to get ready, but a forgotten
+  round still goes back to the picker); the background keeps the normal time (leaving the app is not
+  passing the device). `stretchAutoLock` / `useAutoLockStretch` in `autoLock.ts`.
+- i18n en + fr (`round.*`), help link anchor `family-round` (`HELP_ANCHORS`; the website article is
+  written by the coordinator).
+- Screenshots (headless Edge, 390×763 and 375×647, modern / jungle / space dark / castle, en + fr):
+  scratchpad `family-round/`. Pass and multiple-choice turns fit both phones without scrolling.
+- Tests: `src/features/familyRound/__tests__/model.test.ts` (rules, selection, ranking with ties,
+  preset) and `screens.test.tsx` (setup selection and max, PINs per rule and `member_id` errors,
+  pass → question → feedback → next, turn mismatch recovery, not active, results with ties, abandon,
+  Play again, Continue card); auto-lock stretch tests in `autoLock.test.tsx`.
+- To check with the real backend: the whole flow on a tablet with 3+ players (one adult with a PIN),
+  a missing PIN for a child when the starter is not an admin (does a PIN-less try count against the
+  lockout?), Continue after closing the app, the hourly abandon job, and points landing in each
+  player's own stats.
 
 ### 2026-12-12 Family device ("Class device") and profile PINs (app)
 

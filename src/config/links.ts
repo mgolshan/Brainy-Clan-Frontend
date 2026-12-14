@@ -40,6 +40,7 @@ export const HELP_ANCHORS = [
   'family-chat',
   'shared-device',
   'profile-pin',
+  'family-round',
 ] as const;
 export type HelpAnchor = (typeof HELP_ANCHORS)[number];
 

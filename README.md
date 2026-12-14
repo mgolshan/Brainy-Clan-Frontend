@@ -134,6 +134,9 @@ Once the backend is running and seeded (see the backend README):
   sets up his own PIN by signing in as `dad@brainyclan.test`. **Switch player** goes back to the
   picker (it also locks itself after 5 idle minutes). To preview the screens without a backend,
   open `http://localhost:8081/dev/shared` (dev builds only; sample family and a class of 37).
+- **Family round (pass the tablet)**: as Mom, Home → **Family round** → tap 2–6 players in turn
+  order → **Start the round**. Adults (and children with a PIN when a non-parent starts) type their
+  PIN once; Dad needs a PIN first. Screens without a backend: `http://localhost:8081/dev/round`.
 
 Each sign-in adds a device to the member's list (Profile → **My devices**); sign out the ones
 you don't need.

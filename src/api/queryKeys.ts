@@ -63,6 +63,10 @@ export const queryKeys = {
   playSession: (id: number) => ['play', 'session', id] as const,
   /** `GET /play/sessions/current` ("Continue your game"). */
   currentSession: ['play', 'current'] as const,
+  /** `GET /family-rounds/current` ("Continue the family round"). */
+  currentRound: ['family-rounds', 'current'] as const,
+  /** `GET /family-rounds/{round}` (only the member who started it). */
+  familyRound: (id: number) => ['family-rounds', id] as const,
   /** Store data (RevenueCat), not our API: offering packages with store prices. */
   paywallPackages: (appUserId: string, tier: string) =>
     ['revenuecat', 'packages', appUserId, tier] as const,

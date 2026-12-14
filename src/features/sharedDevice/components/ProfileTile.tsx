@@ -30,27 +30,34 @@ const A11Y_KEYS = {
   locked: 'picker.a11yLocked',
 } as const satisfies Record<TileState, string>;
 
-function TileBody({
-  profile,
-  width,
-  onPress,
-}: {
+interface TileProps {
   profile: PickerProfile;
   width: number;
   onPress: () => void;
-}) {
+  /**
+   * Selection mode (family round setup): `null` = not picked, a number = picked, in that turn
+   * order (shown in a bubble). Undefined = a plain picker tile.
+   */
+  order?: number | null;
+  /** Replaces the picker's screen-reader text (selection mode says more). */
+  accessibilityLabel?: string;
+}
+
+function TileBody({ profile, width, onPress, order, accessibilityLabel }: TileProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const c = theme.colors;
   const state = tileState(profile);
   const avatar = Math.max(48, Math.min(88, Math.round(width * 0.58)));
   const badge = Math.max(26, Math.round(avatar * 0.34));
+  const picked = typeof order === 'number';
 
   return (
     <Card
       onPress={onPress}
       padding="sm"
-      accessibilityLabel={t(A11Y_KEYS[state], { name: profile.nickname })}
+      selected={picked}
+      accessibilityLabel={accessibilityLabel ?? t(A11Y_KEYS[state], { name: profile.nickname })}
       style={[
         styles.card,
         {
@@ -59,6 +66,23 @@ function TileBody({
           minHeight: avatar + theme.type.body.lineHeight * 2 + 40,
         },
       ]}>
+      {picked ? (
+        <View
+          style={[
+            styles.order,
+            {
+              width: badge,
+              height: badge,
+              borderRadius: badge / 2,
+              backgroundColor: c.primary,
+              borderColor: c.surface,
+            },
+          ]}>
+          <Text variant="label" weight="bold" color={c.onPrimary}>
+            {String(order)}
+          </Text>
+        </View>
+      ) : null}
       <View style={styles.avatarWrap}>
         <Avatar avatar={profile.avatar} size={avatar} />
         {state !== 'open' ? (
@@ -105,11 +129,9 @@ export const ProfileTile = memo(function ProfileTile({
   profile,
   width,
   onPress,
-}: {
-  profile: PickerProfile;
-  width: number;
-  onPress: () => void;
-}) {
+  order,
+  accessibilityLabel,
+}: TileProps) {
   const outer = useTheme();
   const scheme = usePreferences((s) => s.colorScheme);
   return (
@@ -119,7 +141,13 @@ export const ProfileTile = memo(function ProfileTile({
         schemePreference={scheme}
         textScale={outer.textScale}
         reducedMotion={outer.reducedMotion}>
-        <TileBody profile={profile} width={width} onPress={onPress} />
+        <TileBody
+          profile={profile}
+          width={width}
+          onPress={onPress}
+          order={order}
+          accessibilityLabel={accessibilityLabel}
+        />
       </ThemeProvider>
     </View>
   );
@@ -137,4 +165,13 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   tag: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  order: {
+    position: 'absolute',
+    left: 6,
+    top: 6,
+    zIndex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+  },
 });
