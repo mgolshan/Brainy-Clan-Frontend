@@ -548,7 +548,6 @@ themes (light/dark).
 
 ## Log
 
-
 ### 2026-12-21 More goal name and reward ideas
 
 - Moe: the goal wizard's idea chips (3 names, 4 rewards) are useful; suggest more.
@@ -559,6 +558,7 @@ themes (light/dark).
 - en + fr strings (`goals.ideas.*`); the old `name1` / `reward1` keys keep their text (FTUE ready-made goal).
 - Tests: `src/features/goals/__tests__/ideas.test.ts` (every key in en and fr, within the 60/120 limits, unique,
   family vs class lists, paging wraps and stays full).
+
 ### 2026-12-13 Family round ("Pass the tablet", app)
 
 - Contract: API.md "Family round (contract 2026-12-13)" + PLAN.md decision "Family round" (backend
