@@ -58,6 +58,21 @@ export function newYearSummary(clear: NewYearClear, studentsCount: number): NewY
   return [...cleared, ...kept];
 }
 
+/** A line of the "new school year has started" card (key under `classroom.newYear.done`). */
+export type NewYearDoneKey = 'students' | 'studentsKept' | 'points' | 'chat' | 'goals';
+
+/**
+ * What the done card says, by what was actually cleared: the students line first (removed, or
+ * still in the class), then one line per other cleared thing.
+ */
+export function newYearDoneLines(clear: NewYearClear): NewYearDoneKey[] {
+  const lines: NewYearDoneKey[] = [clear.students ? 'students' : 'studentsKept'];
+  if (clear.points) lines.push('points');
+  if (clear.chat) lines.push('chat');
+  if (clear.goals) lines.push('goals');
+  return lines;
+}
+
 /** Same rule as the server: equal to the class name, ignoring case and surrounding spaces. */
 export function confirmNameMatches(typed: string, className: string): boolean {
   const a = typed.trim().toLocaleLowerCase();

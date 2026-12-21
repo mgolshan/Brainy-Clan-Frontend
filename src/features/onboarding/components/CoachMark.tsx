@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text as RNText, View } from 'react-native';
 
-import { tipVisible, type TipKey } from '@/features/onboarding/flows';
+import { useIsAdmin, useMe } from '@/features/auth/hooks';
+import { canPostInMode, effectiveChatMode } from '@/features/chat/modes';
+import { tipTextKey, tipVisible, type TipKey } from '@/features/onboarding/flows';
 import { runId, useFtue, useFtueRun, useMarkSteps } from '@/features/onboarding/hooks';
 import { Appear, Button, Card, Icon, Text, useTheme, type IconName } from '@/ui';
 
@@ -11,20 +13,6 @@ const TIP_VISUAL: Record<TipKey, { emoji: string; icon: IconName }> = {
   tip_goals: { emoji: '🎯', icon: 'flag-outline' },
   tip_chat: { emoji: '👋', icon: 'chatbubbles-outline' },
 };
-
-function useTipText(tip: TipKey, kid: boolean, classroom: boolean): string {
-  const { t } = useTranslation();
-  switch (tip) {
-    case 'tip_play':
-      return kid ? t('onboarding.tips.playKid') : t('onboarding.tips.play');
-    case 'tip_goals':
-      if (kid) return t('onboarding.tips.goalsKid');
-      return classroom ? t('onboarding.tips.goalsClassroom') : t('onboarding.tips.goals');
-    case 'tip_chat':
-      if (kid) return t('onboarding.tips.chatKid');
-      return classroom ? t('onboarding.tips.chatClassroom') : t('onboarding.tips.chat');
-  }
-}
 
 /**
  * One-time coach mark at the top of Play, Goals and Chat (FTUE). It is marked as seen on the
@@ -48,7 +36,9 @@ export function CoachMark({ tip }: { tip: TipKey }) {
   }, [showing, mutate, tip]);
 
   const classroom = flow === 'teacher' || flow === 'student';
-  const text = useTipText(tip, variant === 'kid', classroom);
+  const me = useMe().data;
+  const canPost = canPostInMode(effectiveChatMode(me), useIsAdmin());
+  const text = t(tipTextKey(tip, { kid: variant === 'kid', classroom, canPost }));
   if (!showing) return null;
   const visual = TIP_VISUAL[tip];
 

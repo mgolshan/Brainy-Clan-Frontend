@@ -18,6 +18,8 @@ import { useFamily } from '@/features/family/hooks';
 import { openInAppBrowser } from '@/features/legal/hooks';
 import { errorMessage } from '@/lib/errorMessage';
 import { Button, Card, Icon, Text, TextField, useTheme } from '@/ui';
+import { usePolicy } from '@/features/auth/hooks';
+import { classCopy } from '@/lib/classroomCopy';
 
 /** Friendly text for a refused referral code (en/fr), else the generic API error text. */
 export function useReferralErrorText() {
@@ -63,6 +65,7 @@ export function PendingReferralNotice() {
  */
 export function ReferralCodeSection() {
   const { t } = useTranslation();
+  const copyTier = usePolicy()?.tier;
   const theme = useTheme();
   const family = useFamily().data?.family;
   const submit = useSubmitReferralCode();
@@ -77,7 +80,7 @@ export function ReferralCodeSection() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
         <Icon name="pricetag-outline" color={theme.colors.success} size={20} />
         <Text tone="muted" style={{ flex: 1 }}>
-          {t('billing.referral.applied', { code: applied })}
+          {t(classCopy('billing.referral.applied', copyTier), { code: applied })}
         </Text>
       </View>
     );

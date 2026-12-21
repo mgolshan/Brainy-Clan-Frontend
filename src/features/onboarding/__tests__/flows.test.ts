@@ -6,13 +6,16 @@ import {
   copyVariant,
   DERIVED_STEPS,
   flowSteps,
+  framingFlow,
   isDerivedStep,
   resolveFlow,
   resolveFlowSteps,
   selectFlow,
   shouldShowWelcome,
+  showAllLabel,
   stepAction,
   stepLabelId,
+  tipTextKey,
   tipVisible,
   upgradeSheetTier,
   welcomeMarks,
@@ -497,5 +500,82 @@ describe('goal templates', () => {
     expect(isGoalTemplate('class')).toBe(true);
     expect(isGoalTemplate('party')).toBe(false);
     expect(isGoalTemplate(undefined)).toBe(false);
+  });
+});
+
+describe('showAllLabel (live QA: "0 of 7 done" next to "See all 8 steps")', () => {
+  const item = (required: boolean) => ({ required }) as never;
+  it('counts the required steps like the progress and names optional ones apart', () => {
+    expect(
+      showAllLabel({ items: [...Array(7)].map(() => item(true)).concat(item(false)), total: 7 }),
+    ).toEqual({
+      key: 'onboarding.showAllWithOptional',
+      count: 7,
+      optional: 1,
+    });
+  });
+  it('is the plain "See all N steps" without optional steps (family flows)', () => {
+    expect(showAllLabel({ items: [...Array(7)].map(() => item(true)), total: 7 })).toEqual({
+      key: 'onboarding.showAll',
+      count: 7,
+      optional: 0,
+    });
+  });
+});
+
+describe('tipTextKey', () => {
+  it('never says "Say hi" to someone who cannot post (student in announcements mode)', () => {
+    const tips = en.onboarding.tips as Record<string, string>;
+    for (const kid of [true, false]) {
+      for (const classroom of [true, false]) {
+        const key = tipTextKey('tip_chat', { kid, classroom, canPost: false });
+        expect(tips[key.replace('onboarding.tips.', '')]).not.toMatch(/say hi/i);
+      }
+    }
+    expect(tipTextKey('tip_chat', { kid: true, classroom: true, canPost: false })).toBe(
+      'onboarding.tips.chatReadOnlyKid',
+    );
+    expect(tipTextKey('tip_chat', { kid: false, classroom: true, canPost: false })).toBe(
+      'onboarding.tips.chatReadOnlyClassroom',
+    );
+  });
+  it('keeps the existing tips when posting is possible', () => {
+    expect(tipTextKey('tip_chat', { kid: true, classroom: true, canPost: true })).toBe(
+      'onboarding.tips.chatKid',
+    );
+    expect(tipTextKey('tip_chat', { kid: false, classroom: false, canPost: true })).toBe(
+      'onboarding.tips.chat',
+    );
+    expect(tipTextKey('tip_play', { kid: false, classroom: true, canPost: true })).toBe(
+      'onboarding.tips.playClassroom',
+    );
+    expect(tipTextKey('tip_goals', { kid: false, classroom: false, canPost: true })).toBe(
+      'onboarding.tips.goals',
+    );
+  });
+});
+
+describe('stepLabelId say_hi for students', () => {
+  it('talks about the class chat', () => {
+    expect(stepLabelId('say_hi', 'student', 'standard')).toBe('sayHiClass');
+    expect(stepLabelId('say_hi', 'owner', 'standard')).toBe('sayHi');
+    expect(stepLabelId('say_hi', 'student', 'kid')).toBe('sayHiKid');
+  });
+});
+
+describe('teacher door on Free (owner flow with the teacher intent)', () => {
+  it('frames the owner flow as a teacher only with the intent', () => {
+    expect(framingFlow('owner', true)).toBe('teacher');
+    expect(framingFlow('owner', false)).toBe('owner');
+    expect(framingFlow('member', true)).toBe('member');
+    expect(framingFlow('teacher', false)).toBe('teacher');
+  });
+  it('closing the welcome also marks the Classroom welcome, so it does not come again', () => {
+    expect(welcomeMarks('owner', 'free', true)).toEqual(['welcome', 'classroom_welcome']);
+    expect(welcomeMarks('owner', 'free')).toEqual(['welcome']);
+    expect(welcomeMarks('teacher', 'classroom', true)).toEqual([
+      'classroom_welcome',
+      'upgrade_classroom',
+    ]);
   });
 });

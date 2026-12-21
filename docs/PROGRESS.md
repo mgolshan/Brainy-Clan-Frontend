@@ -23,13 +23,13 @@ Milestones are defined in `docs/PLAN.md`.
 | B12 Plans (app, step 1)           | Built 2026-11-20 (checks green; typed against the B12 contract, backend built in parallel; purchases need a dev build + store accounts)                             | Plan picker (Family / Big Clan / Classroom), per-tier offerings, store plan change, tier labels, "paid plan" wording                                                                           |
 | B12 Chat safety (app, step 2)     | Built 2026-11-20 (checks green; typed against the B12 step 2 contract, backend built in parallel)                                                                   | Profanity filter switch, Classroom chat modes (normal / announcements / off), "Some words were hidden", mode 403s                                                                              |
 | B12 Adult seats (app, step 3a)    | Built 2026-11-20 (checks green; typed against the B12 step 3 "Adult seats" contract, backend built in parallel)                                                     | `max_adults`, `adult_limit_reached` on invites, admin role switch (adults only)                                                                                                                |
-| B12 Classroom tools (app, step 3) | Built 2026-11-21 (checks green; typed against the B12 step 3 contract, backend built in parallel; not run against a server yet)                                     | Teacher hub, consent, roster paste, code cards (web print), class summary + CSV, new-year wizard                                                                                               |
-| B12 FTUE (app, step 4)            | Built 2026-11-21 (typed against `docs/FTUE-CONTRACT.md`, written by the app agent; backend built in parallel; not run against a server yet)                         | Home "Getting started" checklist per flow (owner / member / teacher / student), welcome sheets, coach marks on Play / Goals / Chat, "what's new" after an upgrade                              |
+| B12 Classroom tools (app, step 3) | Built 2026-11-21; verified on web against the live backend 2026-12-21 (see log)                                                                                     | Teacher hub, consent, roster paste, code cards (web print), class summary + CSV, new-year wizard                                                                                               |
+| B12 FTUE (app, step 4)            | Built 2026-11-21; teacher + student flows and the owner flow verified on web against the live backend 2026-12-21 (see log)                                          | Home "Getting started" checklist per flow (owner / member / teacher / student), welcome sheets, coach marks on Play / Goals / Chat, "what's new" after an upgrade                              |
 | Owner age rules (app)             | Built 2026-11-20 (checks green; typed against the `owner_too_young` / `min_owner_age` contract, backend built in parallel)                                          | Family owner 16+ (create family), Classroom owner 18+ (paywall), sign-up copy 16+; 2026-11-21: one 18 rule for every plan                                                                      |
-| Two sign-up doors (app)           | Built 2026-11-21 (checks green; app-only, no server contract change; not run against a server yet)                                                                  | Welcome "I'm a parent" / "I'm a teacher", teacher framing + 18+ hint on register, class name on create-family, Classroom paywall preselect, Home "Finish setting up your class" card           |
-| FTUE warm-up game (app)           | Built 2026-12-12 (checks green; typed against API.md "Warm-up game (FTUE)", backend built in parallel; not run against a server)                                    | Checklist "first game" starts a 2-question warm-up, quick header intro, short finish; falls back to the category picker                                                                        |
-| Shared devices and PINs (app)     | Built 2026-12-12 (checks green; typed against API.md "Shared devices and profile PINs", backend built in parallel; not run against a server)                        | "Who's playing?" picker, PIN pad, full switch with state reset, auto-lock, Family/Class device on Profile + Family tab, My PIN, member PIN tools                                               |
-| Family round (app)                | Built 2026-12-13 (checks green; typed against API.md "Family round", backend built in parallel; not run against a server)                                           | "Pass the tablet": Home/Play card + Continue, setup (players in tap order, 3/5 turns, Mix/topic, PINs per rule), pass screen, turns in each player's world, scoreboard                         |
+| Two sign-up doors (app)           | Built 2026-11-21; teacher and parent doors verified on web against the live backend 2026-12-21 (store paywall: phone only)                                          | Welcome "I'm a parent" / "I'm a teacher", teacher framing + 18+ hint on register, class name on create-family, Classroom paywall preselect, Home "Finish setting up your class" card           |
+| FTUE warm-up game (app)           | Built 2026-12-12; verified on web against the live backend 2026-12-21 (see log)                                                                                     | Checklist "first game" starts a 2-question warm-up, quick header intro, short finish; falls back to the category picker                                                                        |
+| Shared devices and PINs (app)     | Built 2026-12-12; family device + PINs verified on web against the live backend 2026-12-21 (see log)                                                                | "Who's playing?" picker, PIN pad, full switch with state reset, auto-lock, Family/Class device on Profile + Family tab, My PIN, member PIN tools                                               |
+| Family round (app)                | Built 2026-12-13; verified on web against the live backend 2026-12-21 (see log)                                                                                     | "Pass the tablet": Home/Play card + Continue, setup (players in tap order, 3/5 turns, Mix/topic, PINs per rule), pass screen, turns in each player's world, scoreboard                         |
 
 ## Next up
 
@@ -547,6 +547,95 @@ themes (light/dark).
   splash (blue `#1D6FD8`, dark `#10233F`). `npx expo-doctor` 21/21; `npx expo config --type public`.
 
 ## Log
+
+### 2026-12-21 Family flows run against the live backend (web)
+
+- Headless Edge on web (390×763) against the real local backend; scripts and screenshots outside the repo.
+  New QA owners (left in place): `qa.parent+1797877302@brainyclan.test` (family "QA Robins", en) and
+  `qa.parent+1797879674@brainyclan.test` (family "QA Camille", fr), password `QaParent!2026`.
+- **Passed:** parent door → register (adult) → create family → welcome sheet → owner checklist end to end
+  (pick your world, invite a child, 2-question warm-up incl. a wrong answer and the finish screen, first goal
+  from the "Pizza Friday" template, say hi → "You're all set!"); Hide / Close and Profile → "Show the
+  getting started checklist" (also with an unfinished list, in French); goal wizard idea chips (6 per page,
+  "More ideas" wraps through 14 names / 14 rewards, en + fr) and the reward step; family device on the demo
+  family: turn on with Mom's new PIN (easy PIN refused), picker, open profile (Sam), admin PIN for Alex, Alex
+  with own PIN and with "Parent? Use your PIN", wrong PIN "4 tries left", 5 wrong → "Try again in 4:51",
+  Dad's setup (real sign-in, terms re-acceptance, mandatory Create PIN), My PIN change (fresh token: no current
+  PIN; after a switch: current PIN asked, wrong current PIN message), Forgot PIN (sign in again → new PIN
+  without the old one), Family devices list + turning another device off, auto-lock after 5 min idle, chat
+  draft / name / points / world / language never carried over a switch, Turn off family device → welcome;
+  family round (Mom + Sam + Alex, Dad with his PIN incl. a wrong one, kids only with a topic and 5 turns,
+  Dad as a non-admin starter: Mom's PIN, then Alex's PIN asked after the server's `pin_incorrect`), pass
+  screens in each player's world, podium with ties, Play again (PINs asked again), Stop (in the round and
+  from the Home card), Continue the family round. French spot-checked (register, create family, checklist,
+  warm-up, wizard ideas, picker, PIN pad). No unexpected 4xx/5xx, no console errors.
+- **Fixed:** a half-played warm-up showed in "Continue your game" with hearts and "2 of 2 lives left" (a
+  warm-up has no lives) → `resumeCardModel` shows the warm-up caption and questions answered, no hearts
+  (`play/resume.ts`, `ResumeGameCard.tsx`, test in `resume.test.ts`).
+- **Follow-up (Moe):** (1) "Forgot PIN? → Sign in again" now lands on "Choose a new PIN" (no old PIN, the
+  token is fresh), then Home; Cancel keeps the old PIN. The request (`resetPin` in `store/sharedDevice.ts`,
+  member + time) only counts for a real sign-in of the same member after it, within the fresh window
+  (`features/sharedDevice/pinGate.ts`, used by the root guard; `CreatePinScreen` reset mode; new
+  `pin.resetTitle` / `pin.resetSubtitle`). Tests: `pinGate.test.ts`, `screens.test.tsx`. Checked live
+  (fr, personal device). (2) French register, Canadian French kept: player screens say "tu" (Play,
+  resume card, rewarded-ad texts, Home empty states, chat for members, family round, member onboarding
+  steps/hints/welcome, coach marks), account / settings / admin texts say "vous" (too-young owner, child
+  account deletion, support for children, password, family device turn-on and limits, sign-in note on
+  the login screen, sign-in code screen, "Tap again" confirmations, shared-device / PIN admin errors);
+  texts shared by owner and member made neutral. Guard: `src/i18n/__tests__/frenchRegister.test.ts`.
+  Left on purpose: the join and code sign-in screens (written for children: "ton parent"), the PIN pad and
+  "My PIN" (play), chat moderation texts for admins ("vous"), Classroom teacher Home texts.
+- Demo family cleaned up: PINs cleared, shared devices off, no open rounds; Dad accepted the current terms
+  on the way.
+
+### 2026-12-21 Classroom flows run against the live backend (web)
+
+- Headless Edge on web (390×763) against the real local backend; scripts and screenshots outside the repo.
+  QA class **"QA Grade 4B"**, teacher `qa.teacher+1797877394756@brainyclan.test` (36 students; tier set to
+  `classroom` in the dev DB, like Filament's Plan field). Left in place; its class device is turned off.
+- **Passed:** teacher door (welcome → teacher register → class name → Home "Finish setting up your class" on
+  web); teacher FTUE checklist end to end (Classroom welcome, consent, roster, cards, chat mode sheet, class
+  goal with the Classroom idea chips, end of year → "You're all set!"); hub, consent, roster paste (6 + 30),
+  code cards + web print view, summary (season / all) + CSV + print, new year (season + chat, name typed
+  in another case); chat modes (announcements: teacher posts, student read-only); class device on, picker with
+  37 tiles (scroll + search), student setup with a code card and with the teacher's PIN, teacher's PIN refused
+  for a student, student changes own PIN (fresh token: no current PIN; after a switch: current PIN asked),
+  teacher sees only "Reset PIN", reset → card again; class round (teacher + 2 students with their PINs, 3
+  turns each, results). French spot-checked (hub, roster, codes, summary, new year, Home). No unexpected 4xx/5xx.
+- **Fixed:** (1) the summary CSV was saved without the UTF-8 BOM (`fetch` `text()` drops the server's), so
+  Excel would garble accents → `withUtf8Bom` in `classroom/summary.ts`; (2) roster: with the class birth
+  year left empty (the "2016" is only a placeholder) "Add N students" stayed off with no reason → `classYearIssue`
+  message at the field and by the button; (3) Home in a Classroom said "Family goal", "pizza night", "This
+  week's family ranking" → class texts (`home/homeText.ts`); (4) chat header / empty state said "Family chat"
+  in a Classroom → "Class chat" (`chatTextKeys`); (5) code sign-in on a class device said "ask your parent …
+  works for 15 minutes" → sign-in card texts (`auth/codeSignIn.ts`). Tests for each; en + fr strings.
+- **Follow-ups (same day, re-checked live):** Classroom copy pass through `src/lib/classroomCopy.ts`
+  (`classCopy(key, tier)` → `<key>Classroom`; the test checks every listed key has a class version in en and
+  fr without "famil…"): tab label "Class" / "Classe", Family tab (goals row, invites empty state, "Invite a
+  co-teacher or a student", admin hint), member page ("Class chat", admin hints, "Remove from the class"),
+  goals list / detail / wizard ("the class will love", "Everyone in the class", "What does the class get?", the
+  team-goal help), chat off / turned-off-for-you texts, class round "alone" hint; the chat-mode sheet now says
+  "Class tab"; student checklist "Say hi in the class chat". New year "done" card lists what was actually
+  cleared (`newYearDoneLines`: "Your students are still in the class." / "The students were removed…", season,
+  chat, goals). Checklist: "See all N steps" now counts the required steps like "N of M done" and names
+  optional ones apart ("See all 7 steps (and 1 optional)"; family flows unchanged, they have no optional
+  step) (`showAllLabel`). The chat coach mark never says "Say hi" to someone who can't post (student in
+  announcements mode: "Read the news and react ❤️") (`tipTextKey`; Play tip has a class version too).
+- **Last follow-ups (re-checked live):** full Classroom → "Your class is full: room for {{max}} people,
+  including up to {{maxAdults}} teachers…; remove a student first, or contact support" + a Contact support
+  button, numbers from `policy.limits` (`family/memberLimit.ts`; other plans keep "choose a bigger plan").
+  Class words via `classCopy` in notification settings (`notificationTypeText`: "Class activity", "Class chat",
+  "(teachers only)", "your class's time zone"), account / class deletion ("Delete class", "N students … are
+  erased", "Your teacher can do this"), paywall / plan and referral texts, support ("Teachers write to
+  support"; Classroom students are told to ask their teacher, never a parent) and the data-export 403. Teacher
+  door while the class is still on Free: `teacherIntentPending` (`signupIntent.ts`) frames the owner flow as a
+  teacher (`framingFlow`): Classroom welcome sheet and "Set up your class"; closing it also marks
+  `classroom_welcome`, so it doesn't repeat after the upgrade (checked with a second QA teacher,
+  `qa.teacher2+1797881821566@brainyclan.test`, class "QA Free Class", Free). Locale keys added with targeted
+  line inserts (French register test: account/support texts use "vous").
+  Still family words for that Free teacher on Home ("No family goal yet", "family ranking"): Home follows the
+  tier, not the sign-up intent.
+- Tooling note: Metro started with `CI=1` does not watch files (edits need a restart).
 
 ### 2026-12-21 More goal name and reward ideas
 

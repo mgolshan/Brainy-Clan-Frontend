@@ -63,6 +63,23 @@ export function isClassroom(tier: FamilyTier | null | undefined): boolean {
   return tier === 'classroom';
 }
 
+/** Chat header and empty state: "Class chat" in a Classroom, "Family chat" elsewhere. */
+export function chatTextKeys(classroom: boolean) {
+  return classroom
+    ? ({
+        title: 'chat.titleClassroom',
+        emptyTitle: 'chat.emptyTitleClassroom',
+        emptyBody: 'chat.emptyBodyClassroom',
+        help: 'help.chatClassroom',
+      } as const)
+    : ({
+        title: 'chat.title',
+        emptyTitle: 'chat.emptyTitle',
+        emptyBody: 'chat.emptyBody',
+        help: 'help.chat',
+      } as const);
+}
+
 /** "Some words were hidden": only for the author of a masked message (others just see ★). */
 export function showFilteredNote(message: ChatMessage, ownMemberId: number | null): boolean {
   return (

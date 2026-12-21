@@ -29,6 +29,7 @@ import { useNotificationDeepLinks, usePushRegistration } from '@/features/notifi
 import { useAnswerQueueSync } from '@/features/play/answerQueue';
 import { noteActivity, useAutoLock } from '@/features/sharedDevice/autoLock';
 import { useSwitchPlayer } from '@/features/sharedDevice/hooks';
+import { pinGate } from '@/features/sharedDevice/pinGate';
 import { SwitchingScreen } from '@/features/sharedDevice/screens/SwitchingScreen';
 import { useAppStatus } from '@/store/appStatus';
 import { useSession } from '@/store/session';
@@ -97,6 +98,8 @@ function RootNavigator() {
   const sharedHydrated = useSharedDevice((s) => s.hydrated);
   const switchingTo = useSharedDevice((s) => s.switchingTo);
   const pickerAutoLock = useSharedDevice((s) => s.pickerAutoLockMinutes);
+  const resetPin = useSharedDevice((s) => s.resetPin);
+  const signedInAt = useSession((s) => s.signedInAt);
   const hydrated = sessionHydrated && sharedHydrated;
   const me = useMe();
   const { switchPlayer } = useSwitchPlayer();
@@ -148,9 +151,24 @@ function RootNavigator() {
   // On a shared device the member is signed in through it (`me.shared_device`).
   const onSharedDevice = signedIn && !!sharedKey && !!me.data?.shared_device;
   const memberPin = me.data?.member?.pin;
-  // An adult or Classroom member without a PIN creates one before playing here.
+  // An adult or Classroom member without a PIN creates one before playing here; after "Forgot
+  // PIN? → Sign in again" the member chooses a new one first (`pinGate`).
+  const signedInMemberId = signedIn ? me.data?.member?.id : undefined;
   const needsPin =
-    onSharedDevice && hasFamily && !!memberPin && !memberPin.set && memberPin.can_change_own;
+    pinGate({
+      onSharedDevice,
+      hasFamily,
+      memberId: signedInMemberId,
+      pin: memberPin,
+      resetRequest: resetPin,
+      signedInAt,
+    }) !== null;
+  // Someone else signed in after "Forgot PIN?": that reset is not theirs.
+  useEffect(() => {
+    if (resetPin && signedInMemberId !== undefined && signedInMemberId !== resetPin.memberId) {
+      useSharedDevice.getState().setResetPin(null);
+    }
+  }, [resetPin, signedInMemberId]);
   const waitingForMe = signedIn && !me.data;
   // B9: adults re-accept updated Terms / Privacy Policy before anything else (`me.legal` is
   // absent on older backends = nothing to accept; children never see it).

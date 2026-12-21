@@ -36,9 +36,11 @@ import {
   isThemeKey,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 function Editor({ member, ownerUserId }: { member: Member; ownerUserId: number }) {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const me = useMe().data;
   const policy = usePolicy();
@@ -191,7 +193,9 @@ function Editor({ member, ownerUserId }: { member: Member; ownerUserId: number }
             {t('member.removeHint')}
           </Text>
           <Button
-            title={confirmRemove ? t('member.removeConfirm') : t('member.remove')}
+            title={
+              confirmRemove ? t('member.removeConfirm') : t(classCopy('member.remove', copyTier))
+            }
             variant={confirmRemove ? 'danger' : 'outline'}
             icon="person-remove-outline"
             loading={remove.isPending}

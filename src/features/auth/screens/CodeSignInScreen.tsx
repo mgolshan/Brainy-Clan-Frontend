@@ -1,12 +1,17 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text as RNText, View } from 'react-native';
 
+import { queryKeys } from '@/api/queryKeys';
+import type { SharedDevicePicker } from '@/api/types';
+import { codeSignInText } from '@/features/auth/codeSignIn';
 import { LockoutNotice } from '@/features/auth/components/LockoutNotice';
 import { useCodeSignIn } from '@/features/auth/hooks';
 import { useLockout } from '@/features/auth/lockout';
 import { SharedSignInNote } from '@/features/sharedDevice/components/SharedSignInNote';
+import { useSharedDevice } from '@/store/sharedDevice';
 import { CODE_LENGTH, normalizeCode } from '@/lib/code';
 import { formErrors } from '@/lib/formErrors';
 import { Button, Card, Screen, Text, TextField, useTheme } from '@/ui';
@@ -24,13 +29,19 @@ export function CodeSignInScreen() {
   const errors = formErrors(signIn.error, t, ['code']);
   const lockout = useLockout(signIn.error);
   const ready = code.length === CODE_LENGTH && !lockout.locked;
+  const deviceKey = useSharedDevice((s) => s.key);
+  const client = useQueryClient();
+  const text = codeSignInText({
+    onSharedDevice: deviceKey !== null,
+    tier: client.getQueryData<SharedDevicePicker>(queryKeys.sharedDevicePicker)?.family.tier,
+  });
 
   const submit = () => {
     if (ready && !signIn.isPending) signIn.mutate({ code });
   };
 
   return (
-    <Screen title={t('codeSignIn.title')} subtitle={t('codeSignIn.subtitle')} back>
+    <Screen title={t('codeSignIn.title')} subtitle={t(text.subtitle)} back>
       <SharedSignInNote />
       <View style={styles.center}>
         <RNText style={styles.emoji}>{theme.emojiIcons ? '📲' : '🔐'}</RNText>
@@ -80,7 +91,7 @@ export function CodeSignInScreen() {
         />
       </Card>
       <Text variant="caption" tone="muted" align="center">
-        {t('codeSignIn.help')}
+        {t(text.help)}
       </Text>
       <Button
         title={t('codeSignIn.newHere')}

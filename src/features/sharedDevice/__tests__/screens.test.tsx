@@ -212,7 +212,12 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.me = undefined;
   useSession.setState({ token: null, signedInAt: null });
-  useSharedDevice.setState({ key: 'sdk_test', switchingTo: null, signInNext: false });
+  useSharedDevice.setState({
+    key: 'sdk_test',
+    switchingTo: null,
+    signInNext: false,
+    resetPin: null,
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -640,6 +645,11 @@ describe('MyPinSection', () => {
     expect(texts(tree)).toContain('pin.forgotBody');
     await press(byTitle(tree, 'pin.signInAgain'));
     expect(useSharedDevice.getState().signInNext).toBe(true);
+    // After the new sign-in the app opens "Choose a new PIN" for this member (`pinGate`).
+    expect(useSharedDevice.getState().resetPin).toEqual({
+      memberId: member().id,
+      requestedAt: expect.any(Number),
+    });
     expect(mockAuth.signOut).toHaveBeenCalled();
   });
 });
@@ -823,6 +833,31 @@ describe('CreatePinScreen', () => {
     await typePin(tree, '1470');
     await settle(tree);
     expect(api.putMyPin).toHaveBeenCalledWith({ pin: '1470', pin_confirmation: '1470' });
+  });
+
+  it('after "Forgot PIN?" chooses a new PIN without the old one, then forgets the request', async () => {
+    mockAuth.me = meFor(member(), { shared: true });
+    useSharedDevice.setState({ resetPin: { memberId: member().id, requestedAt: 1 } });
+    api.putMyPin.mockResolvedValue(member());
+    const tree = render(<CreatePinScreen />);
+    await layout(tree);
+    expect(texts(tree)).toContain('pin.resetTitle');
+    expect(texts(tree)).not.toContain('sharedDevice.switchPlayer');
+    await typePin(tree, '5190');
+    await typePin(tree, '5190');
+    await settle(tree);
+    expect(api.putMyPin).toHaveBeenCalledWith({ pin: '5190', pin_confirmation: '5190' });
+    expect(useSharedDevice.getState().resetPin).toBeNull();
+  });
+
+  it('Cancel on "Choose a new PIN" keeps the old PIN and forgets the request', async () => {
+    mockAuth.me = meFor(member(), { shared: true });
+    useSharedDevice.setState({ resetPin: { memberId: member().id, requestedAt: 1 } });
+    const tree = render(<CreatePinScreen />);
+    await layout(tree);
+    await press(byTitle(tree, 'common.cancel'));
+    expect(api.putMyPin).not.toHaveBeenCalled();
+    expect(useSharedDevice.getState().resetPin).toBeNull();
   });
 });
 

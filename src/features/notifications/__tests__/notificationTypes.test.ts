@@ -1,6 +1,7 @@
 import {
   NOTIFICATION_TYPES,
   notificationTypeDefault,
+  notificationTypeText,
   visibleNotificationTypes,
 } from '@/features/notifications/notificationTypes';
 import en from '@/i18n/locales/en.json';
@@ -28,5 +29,29 @@ describe('notification types', () => {
         expect(locale.notifications.typeHints[key]).toEqual(expect.any(String));
       }
     }
+  });
+});
+
+describe('notificationTypeText', () => {
+  const get = (tree: unknown, path: string) =>
+    path.split('.').reduce<unknown>((n, k) => (n as Record<string, unknown>)?.[k], tree);
+
+  it('uses class words for every type on Classroom, in en and fr', () => {
+    for (const { key } of NOTIFICATION_TYPES) {
+      const { label, hint } = notificationTypeText(key, 'classroom');
+      for (const locale of [en, fr]) {
+        expect(get(locale, label)).toEqual(expect.any(String));
+        expect(get(locale, hint)).toEqual(expect.any(String));
+        expect(get(locale, label)).not.toMatch(/famil|parent/i);
+        expect(get(locale, hint)).not.toMatch(/famil|parent/i);
+      }
+    }
+  });
+
+  it('keeps the family texts on other plans', () => {
+    expect(notificationTypeText('family_chat', 'family')).toEqual({
+      label: 'notifications.types.family_chat',
+      hint: 'notifications.typeHints.family_chat',
+    });
   });
 });

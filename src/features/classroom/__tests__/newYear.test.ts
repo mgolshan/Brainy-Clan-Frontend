@@ -2,6 +2,7 @@ import {
   anyClear,
   confirmNameMatches,
   newYearBody,
+  newYearDoneLines,
   newYearSummary,
   nextNewYearStep,
   NO_CLEAR,
@@ -86,5 +87,31 @@ describe('wizard steps', () => {
     expect(previousNewYearStep('confirm')).toBe('review');
     expect(previousNewYearStep('review')).toBe('choose');
     expect(previousNewYearStep('choose')).toBeNull();
+  });
+});
+
+describe('newYearDoneLines', () => {
+  it('says the students stay when they were kept (live QA: it said "add the new class")', () => {
+    expect(newYearDoneLines({ students: false, points: true, chat: true, goals: false })).toEqual([
+      'studentsKept',
+      'points',
+      'chat',
+    ]);
+  });
+
+  it('lists every cleared thing, students first', () => {
+    expect(newYearDoneLines({ students: true, points: true, chat: true, goals: true })).toEqual([
+      'students',
+      'points',
+      'chat',
+      'goals',
+    ]);
+  });
+
+  it('has a string for every line', () => {
+    const done = en.classroom.newYear.done as Record<string, string>;
+    for (const key of ['students', 'studentsKept', 'points', 'chat', 'goals']) {
+      expect(done[key]).toBeTruthy();
+    }
   });
 });

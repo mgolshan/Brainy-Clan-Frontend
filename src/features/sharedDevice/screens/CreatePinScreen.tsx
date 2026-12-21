@@ -8,12 +8,16 @@ import { useShortWindow } from '@/features/sharedDevice/components/PinPad';
 import { useSwitchPlayer, useUpdateMyPin } from '@/features/sharedDevice/hooks';
 import { pinErrorMessage } from '@/features/sharedDevice/pinLock';
 import { ApiError } from '@/api/client';
+import { useSharedDevice } from '@/store/sharedDevice';
 import { Avatar, Button, Card, Screen, Text, useTheme } from '@/ui';
 
 /**
  * Mandatory "Create your PIN" after a real sign-in on a shared device, for a member who needs a
  * PIN and has none (an adult, or a Classroom student). The token is fresh, so `PUT /me/pin` needs
  * no current PIN. "Switch player" leaves without one (the profile stays "New" on the picker).
+ *
+ * Also "Choose a new PIN" after "Forgot PIN? → Sign in again" (`pinGate` "reset"): same pad, no
+ * current PIN; saving (or Cancel) forgets the request and the guard opens Home.
  */
 export function CreatePinScreen() {
   const { t } = useTranslation();
@@ -22,13 +26,18 @@ export function CreatePinScreen() {
   const update = useUpdateMyPin();
   const short = useShortWindow();
   const { switchPlayer, isPending: leaving } = useSwitchPlayer();
+  const resetPin = useSharedDevice((s) => s.resetPin);
+  const resetting = !!me?.member?.pin?.set && resetPin?.memberId === me?.member?.id;
+  const endReset = () => useSharedDevice.getState().setResetPin(null);
   const name = me?.member?.nickname ?? me?.user.display_name ?? '';
   const error = update.error;
   const ruleError = error instanceof ApiError && error.code === 'validation_failed' ? error : null;
   const otherError = error && !ruleError ? pinErrorMessage(t, error) : null;
 
   return (
-    <Screen title={t('pin.createTitle')} subtitle={t('pin.createSubtitle')}>
+    <Screen
+      title={resetting ? t('pin.resetTitle') : t('pin.createTitle')}
+      subtitle={resetting ? t('pin.resetSubtitle') : t('pin.createSubtitle')}>
       {/* Small phones: avatar and name in one row, so the whole pad fits. */}
       <View
         style={{
@@ -46,7 +55,12 @@ export function CreatePinScreen() {
         <NewPinFlow
           busy={update.isPending}
           error={ruleError}
-          onComplete={(pin) => update.mutate({ pin, pin_confirmation: pin })}
+          onComplete={(pin) =>
+            update.mutate(
+              { pin, pin_confirmation: pin },
+              { onSuccess: () => (resetting ? endReset() : undefined) },
+            )
+          }
           testID="create-pin"
         />
         {otherError ? (
@@ -56,13 +70,17 @@ export function CreatePinScreen() {
         ) : null}
       </Card>
       <HelpLink anchor="profile-pin" title={t('help.profilePin')} />
-      <Button
-        title={t('sharedDevice.switchPlayer')}
-        variant="ghost"
-        icon="people-outline"
-        loading={leaving}
-        onPress={switchPlayer}
-      />
+      {resetting ? (
+        <Button title={t('common.cancel')} variant="ghost" onPress={endReset} />
+      ) : (
+        <Button
+          title={t('sharedDevice.switchPlayer')}
+          variant="ghost"
+          icon="people-outline"
+          loading={leaving}
+          onPress={switchPlayer}
+        />
+      )}
     </Screen>
   );
 }

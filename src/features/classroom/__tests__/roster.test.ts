@@ -5,6 +5,7 @@ import {
   addPastedRows,
   charLength,
   checkRoster,
+  classYearIssue,
   isBirthYear,
   NICKNAME_MAX,
   parseRosterText,
@@ -115,6 +116,24 @@ describe('checkRoster', () => {
       'noRoom',
     ]);
     expect(checkRoster({ ...base, room: 2, rows: [row('a', 'A'), row('b', 'B')] }).ok).toBe(true);
+  });
+});
+
+describe('classYearIssue', () => {
+  it('says the class year is missing once students are listed (live QA: the button was off without a reason)', () => {
+    expect(classYearIssue('', 6, NOW)).toBe('missing');
+    expect(classYearIssue('201', 1, NOW)).toBe('missing');
+  });
+
+  it('stays quiet while nothing is listed and for a valid year', () => {
+    expect(classYearIssue('', 0, NOW)).toBeNull();
+    expect(classYearIssue('20', 0, NOW)).toBeNull();
+    expect(classYearIssue('2016', 6, NOW)).toBeNull();
+  });
+
+  it('flags a complete but implausible year', () => {
+    expect(classYearIssue('2099', 0, NOW)).toBe('invalid');
+    expect(classYearIssue('1800', 3, NOW)).toBe('invalid');
   });
 });
 

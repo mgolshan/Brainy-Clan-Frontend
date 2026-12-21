@@ -7,9 +7,12 @@ import type { OnboardingStepKey } from '@/api/types';
 import { useMe } from '@/features/auth/hooks';
 import { ChatModeSheet, EndOfYearSheet } from '@/features/onboarding/components/ClassroomSheets';
 import { WelcomeSheet } from '@/features/onboarding/components/WelcomeSheet';
+import { teacherIntentPending, useSignupIntent } from '@/features/onboarding/signupIntent';
 import {
   checklistVisible,
+  framingFlow,
   shouldShowWelcome,
+  showAllLabel,
   stepAction,
   stepLabelId,
   welcomeMarks,
@@ -133,6 +136,9 @@ export function GettingStartedCard() {
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [expanded, setExpanded] = useState(false);
   const warmup = useStartWarmup();
+  const intent = useSignupIntent((s) => s.intent);
+  const intentStage = useSignupIntent((s) => s.stage);
+  const teacherIntent = teacherIntentPending({ intent, stage: intentStage }, me?.policy.tier);
   const refetch = ftue.query.refetch;
   // Older server (404 → null): nothing to re-read.
   const live = !!onboarding;
@@ -165,17 +171,17 @@ export function GettingStartedCard() {
   };
   const closeSheet = (kind: SheetKind) => {
     setSheet(null);
-    if (kind === 'welcome') markPending(welcomeMarks(flow, me?.policy.tier));
+    if (kind === 'welcome') markPending(welcomeMarks(flow, me?.policy.tier, teacherIntent));
     else if (kind === 'chatMode') markPending(['chat_mode']);
     else markPending(['end_of_year']);
   };
 
-  const classroom = flow === 'teacher' || flow === 'student';
+  const classroom = framingFlow(flow, teacherIntent) === 'teacher' || flow === 'student';
   const sheets = (
     <>
       {openSheet === 'welcome' && flow !== 'student' ? (
         <WelcomeSheet
-          flow={flow}
+          flow={flow === 'owner' && teacherIntent ? 'teacher' : flow}
           variant={variant}
           familyName={me?.family?.name ?? ''}
           onClose={() => closeSheet('welcome')}
@@ -220,10 +226,11 @@ export function GettingStartedCard() {
   const nextItem = list.items.find((i) => i.key === list.next);
   const visible = expanded ? list.items : nextItem ? [nextItem] : [];
   const title =
-    classroom && flow === 'teacher'
+    framingFlow(flow, teacherIntent) === 'teacher'
       ? t('onboarding.cardTitleClassroom')
       : t('onboarding.cardTitle');
   const progressText = t('onboarding.progress', { count: list.done, total: list.total });
+  const showAll = showAllLabel(list);
 
   return (
     <>
@@ -263,7 +270,7 @@ export function GettingStartedCard() {
           title={
             expanded
               ? t('onboarding.showLess')
-              : t('onboarding.showAll', { count: list.items.length })
+              : t(showAll.key, { count: showAll.count, optional: showAll.optional })
           }
           icon={expanded ? 'chevron-up' : 'list-outline'}
           variant="ghost"

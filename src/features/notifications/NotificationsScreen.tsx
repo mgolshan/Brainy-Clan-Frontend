@@ -13,6 +13,7 @@ import {
 } from '@/features/notifications/hooks';
 import {
   notificationTypeDefault,
+  notificationTypeText,
   visibleNotificationTypes,
 } from '@/features/notifications/notificationTypes';
 import { defaultQuietHours, formatTime, pad2, parseTime } from '@/features/notifications/time';
@@ -31,6 +32,7 @@ import {
   ToggleRow,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 const MINUTE_STEP = 15;
 
@@ -124,6 +126,7 @@ function NotificationSettings({
   subtitle,
 }: SettingsProps) {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const prefs = useNotificationPreferences(memberId);
   const update = useUpdateNotificationPreferences(memberId);
@@ -165,8 +168,8 @@ function NotificationSettings({
                 {i > 0 ? <Divider /> : null}
                 <ToggleRow
                   icon={icon}
-                  label={t(`notifications.types.${key}`)}
-                  description={t(`notifications.typeHints.${key}`)}
+                  label={t(notificationTypeText(key, copyTier).label)}
+                  description={t(notificationTypeText(key, copyTier).hint)}
                   // Newer types default to on (older backends don't send them yet).
                   value={data.types[key] ?? notificationTypeDefault(key)}
                   onValueChange={(on) => save({ types: { [key]: on } })}
@@ -231,7 +234,7 @@ function NotificationSettings({
             </Text>
           ) : null}
           <Text variant="caption" tone="subtle" align="center">
-            {t('notifications.timezoneHint')}
+            {t(classCopy('notifications.timezoneHint', copyTier))}
           </Text>
         </>
       )}

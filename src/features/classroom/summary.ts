@@ -19,6 +19,17 @@ export function summaryCsvPath(period: ClassroomSummaryPeriod): string {
 }
 
 /**
+ * The CSV text with a UTF-8 byte order mark in front. The server sends one so spreadsheet apps
+ * (Excel) read accents right, but `fetch`'s `text()` drops it while decoding; the saved file
+ * needs it back. Never doubled.
+ */
+const UTF8_BOM = String.fromCharCode(0xfeff);
+
+export function withUtf8Bom(text: string): string {
+  return text.startsWith(UTF8_BOM) ? text : UTF8_BOM + text;
+}
+
+/**
  * File-name part from the class name: lower case, accents dropped, anything but letters and
  * digits becomes `-`; `class` when nothing is left (e.g. a name made of emoji).
  */

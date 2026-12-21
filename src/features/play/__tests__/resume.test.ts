@@ -79,4 +79,21 @@ describe('resumeCardModel', () => {
     expect(model.progress.options.count).toBe(0);
     expect(model.status).toEqual({ key: 'play.resume.lives', options: { count: 3, total: 3 } });
   });
+
+  it('shows a warm-up as questions answered, without lives (it never fails)', () => {
+    // Live check 2026-12-21: a half-played FTUE warm-up showed hearts and "2 of 2 lives left".
+    const warmup = session({
+      mode: 'warmup',
+      target_points: 2,
+      blunder_cap: 2,
+      answered: 1,
+      points: 0,
+      mistakes: 1,
+    });
+    const model = resumeCardModel(warmup, 'modern');
+    expect(model.showLives).toBe(false);
+    expect(model.status).toEqual({ key: 'onboarding.warmup.intro', options: { count: 2 } });
+    expect(model.fraction).toBeCloseTo(0.5);
+    expect(resumeCardModel(session(), 'modern').showLives).toBe(true);
+  });
 });

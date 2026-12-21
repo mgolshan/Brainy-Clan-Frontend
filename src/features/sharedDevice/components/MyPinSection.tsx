@@ -9,18 +9,11 @@ import { HelpLink } from '@/features/help/HelpLink';
 import { NewPinFlow } from '@/features/sharedDevice/components/NewPinFlow';
 import { PinPad } from '@/features/sharedDevice/components/PinPad';
 import { useUpdateMyPin } from '@/features/sharedDevice/hooks';
+import { isFreshSignIn } from '@/features/sharedDevice/pinGate';
 import { isWrongPin, pinErrorMessage, usePinLock } from '@/features/sharedDevice/pinLock';
 import { useSession } from '@/store/session';
 import { useSharedDevice } from '@/store/sharedDevice';
 import { Button, Card, SectionHeader, Text, useTheme } from '@/ui';
-
-/** A token from a real sign-in is "fresh" this long (server: 10 min; a little margin here). */
-export const FRESH_TOKEN_MS = 9.5 * 60_000;
-
-/** True when `PUT /me/pin` may skip the current PIN (fresh sign-in token). */
-export function isFreshSignIn(signedInAt: number | null, now: number = Date.now()): boolean {
-  return signedInAt !== null && now - signedInAt < FRESH_TOKEN_MS;
-}
 
 type Step = 'idle' | 'current' | 'new' | 'forgot';
 
@@ -176,6 +169,9 @@ export function MyPinSection({ member }: { member: Member }) {
               loading={signOut.isPending}
               onPress={() => {
                 useSharedDevice.getState().setSignInNext(true);
+                useSharedDevice
+                  .getState()
+                  .setResetPin({ memberId: member.id, requestedAt: Date.now() });
                 signOut.mutate();
               }}
             />

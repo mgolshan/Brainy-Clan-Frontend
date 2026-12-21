@@ -109,6 +109,21 @@ export function checkRoster(args: {
   return { rows: rowIssues, list, ok: list.length === 0 && Object.keys(rowIssues).length === 0 };
 }
 
+/**
+ * What is wrong with the class birth year, for its message: `invalid` once 4 digits are typed
+ * and they are not a plausible year; `missing` while it is incomplete but students are already
+ * listed (the "Add" button stays off until it is filled, so say why). Null otherwise.
+ */
+export function classYearIssue(
+  classYear: string,
+  listed: number,
+  now?: Date,
+): 'invalid' | 'missing' | null {
+  if (isBirthYear(classYear, now)) return null;
+  if (classYear.length === 4) return 'invalid';
+  return listed > 0 ? 'missing' : null;
+}
+
 /** Request body: trimmed nicknames; a student's year only when it differs from the class year. */
 export function rosterBody(classYear: string, rows: readonly RosterRow[]): RosterBody {
   const year = Number(classYear);

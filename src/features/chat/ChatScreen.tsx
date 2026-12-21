@@ -54,6 +54,7 @@ import {
 } from '@/features/chat/messages';
 import {
   chatModeErrorCode,
+  chatTextKeys,
   composerState,
   isClassroom,
   showFilteredNote,
@@ -83,6 +84,7 @@ import {
   useTheme,
 } from '@/ui';
 import { maxContentWidth } from '@/ui/themes/layout';
+import { classCopy } from '@/lib/classroomCopy';
 
 /**
  * The open sheet: the long-press menu (reactions + actions), who reacted, delete a message,
@@ -143,10 +145,11 @@ function Header({ retentionDays }: { retentionDays: number | null | undefined })
   const retention = retentionText(retentionDays, t);
   // Admins on the free plan who may buy: a small way to keep messages longer.
   const upsell = canPurchasePlan(policy, isAdmin) && policy?.tier === 'free';
+  const text = chatTextKeys(isClassroom(policy?.tier));
   return (
     <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, gap: 4 }}>
       <Text variant={theme.key === 'classic' ? 'heading' : 'display'} accessibilityRole="header">
-        {t('chat.title')}
+        {t(text.title)}
       </Text>
       {retention ? (
         <View style={styles.retention}>
@@ -175,12 +178,13 @@ function Header({ retentionDays }: { retentionDays: number | null | undefined })
 /** "A parent turned chat off for you". */
 function ChatDisabled() {
   const { t } = useTranslation();
+  const copyTier = usePolicy()?.tier;
   return (
     <ChatFrame>
       <View style={[styles.flex, styles.center]}>
         <EmptyState
-          title={t('chat.disabledTitle')}
-          body={t('chat.disabledBody')}
+          title={t(classCopy('chat.disabledTitle', copyTier))}
+          body={t(classCopy('chat.disabledBody', copyTier))}
           emoji="💬"
           icon="chatbubbles-outline"
         />
@@ -195,6 +199,7 @@ function ChatDisabled() {
  */
 function ChatOff() {
   const { t } = useTranslation();
+  const copyTier = usePolicy()?.tier;
   const isAdmin = useIsAdmin();
   const classroom = isClassroom(usePolicy()?.tier);
   return (
@@ -204,14 +209,14 @@ function ChatOff() {
           title={t('chat.offTitle')}
           body={
             isAdmin
-              ? t('chat.offBodyAdmin')
+              ? t(classCopy('chat.offBodyAdmin', copyTier))
               : classroom
                 ? t('chat.offBodyClassroom')
                 : t('chat.offBody')
           }
           emoji="🔕"
           icon="notifications-off-outline"
-          actionLabel={isAdmin ? t('chat.offAction') : undefined}
+          actionLabel={isAdmin ? t(classCopy('chat.offAction', copyTier)) : undefined}
           onAction={isAdmin ? () => router.push('/family') : undefined}
         />
       </View>
@@ -533,11 +538,11 @@ function ChatRoom({ memberId }: { memberId: number }) {
       ) : rows.length === 0 ? (
         <View style={[styles.flex, styles.center]}>
           <EmptyState
-            title={t('chat.emptyTitle')}
-            body={t('chat.emptyBody')}
+            title={t(chatTextKeys(classroom).emptyTitle)}
+            body={t(chatTextKeys(classroom).emptyBody)}
             emoji="👋"
             icon="chatbubbles-outline"
-            actionLabel={t('help.chat')}
+            actionLabel={t(chatTextKeys(classroom).help)}
             onAction={() => openHelp(i18n.language, 'family-chat')}
           />
         </View>

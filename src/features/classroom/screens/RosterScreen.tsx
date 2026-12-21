@@ -10,6 +10,7 @@ import { useAddRoster } from '@/features/classroom/hooks';
 import {
   addPastedRows,
   checkRoster,
+  classYearIssue,
   newRow,
   parseRosterText,
   rosterBody,
@@ -159,11 +160,14 @@ export function RosterScreen() {
     });
   };
 
+  const yearIssue = classYearIssue(classYear, filled.length);
   const classYearError =
     server.classYear ??
-    (classYear.length === 4 && check.list.includes('classYear')
+    (yearIssue === 'invalid'
       ? t('classroom.roster.classYearInvalid')
-      : undefined);
+      : yearIssue === 'missing'
+        ? t('classroom.roster.classYearMissing')
+        : undefined);
 
   return (
     <TeacherGate title={t('classroom.roster.title')}>
@@ -270,6 +274,9 @@ export function RosterScreen() {
                 <Text variant="caption" tone="muted">
                   {t('classroom.roster.room', { count: room })}
                 </Text>
+              ) : null}
+              {yearIssue === 'missing' ? (
+                <Text tone="danger">{t('classroom.roster.classYearMissing')}</Text>
               ) : null}
               {check.list.includes('tooMany') ? (
                 <Text tone="danger">{t('classroom.roster.tooMany')}</Text>

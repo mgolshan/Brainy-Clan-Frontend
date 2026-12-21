@@ -10,6 +10,7 @@ import { useCurrentRound } from '@/features/familyRound/api';
 import { FamilyRoundCard } from '@/features/familyRound/components/FamilyRoundCard';
 import { GoalCard } from '@/features/goals/components/GoalCard';
 import { pickMainGoal, useGoals } from '@/features/goals/hooks';
+import { homeTextKeys } from '@/features/home/homeText';
 import { useCurrentSession } from '@/features/play/api';
 import { ClassroomSetupCard } from '@/features/onboarding/components/ClassroomSetupCard';
 import { GettingStartedCard } from '@/features/onboarding/components/GettingStartedCard';
@@ -88,6 +89,7 @@ export function HomeScreen() {
   const currentRound = useCurrentRound();
   const isAdmin = useIsAdmin();
   const mainGoal = pickMainGoal(goals.data);
+  const text = homeTextKeys(me?.family?.tier);
   const name = me?.member?.nickname ?? me?.user.display_name ?? '';
 
   return (
@@ -179,7 +181,7 @@ export function HomeScreen() {
       {mainGoal ? (
         <>
           <SectionHeader
-            title={t('home.familyGoal')}
+            title={t(text.goal)}
             action={
               <Button
                 title={t('home.allGoals')}
@@ -201,9 +203,9 @@ export function HomeScreen() {
         </>
       ) : goals.isSuccess && isAdmin ? (
         <Card variant="tinted" style={{ gap: theme.spacing.sm }}>
-          <Text weight="bold">{t('home.noGoalTitle')}</Text>
+          <Text weight="bold">{t(text.noGoalTitle)}</Text>
           <Text variant="caption" tone="muted">
-            {t('home.noGoalBody')}
+            {t(text.noGoalBody)}
           </Text>
           <Button
             title={t('goals.create')}
@@ -227,7 +229,7 @@ export function HomeScreen() {
       />
 
       <SectionHeader
-        title={t('home.leaderboard')}
+        title={t(text.leaderboard)}
         action={
           board.data ? (
             <Text variant="caption" tone="muted">
@@ -246,7 +248,7 @@ export function HomeScreen() {
           <Card>
             <EmptyState
               title={t('home.noScores')}
-              body={t('home.noScoresBody')}
+              body={t(text.noScoresBody)}
               emoji="🏁"
               icon="flag-outline"
             />
@@ -258,7 +260,7 @@ export function HomeScreen() {
         <Card>
           <EmptyState
             title={t('home.noScores')}
-            body={t('home.noScoresBody')}
+            body={t(text.noScoresBody)}
             emoji="🏁"
             icon="flag-outline"
           />

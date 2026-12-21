@@ -44,6 +44,7 @@ import {
   gridColumns,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 /** Where the setup is: picking, or a step for one player before the round can start. */
 export type SetupStep =
@@ -312,6 +313,7 @@ export function RoundSetupScreen({
   preview?: SetupPreview;
 }) {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const meQuery = useMe();
   const familyQuery = useFamily();
@@ -558,7 +560,7 @@ export function RoundSetupScreen({
       <Text tone="muted">{t('round.setup.playersHint')}</Text>
       {members.length < 2 ? (
         <Card variant="tinted">
-          <Text>{t('round.setup.alone')}</Text>
+          <Text>{t(classCopy('round.setup.alone', copyTier))}</Text>
         </Card>
       ) : (
         <PlayerGrid

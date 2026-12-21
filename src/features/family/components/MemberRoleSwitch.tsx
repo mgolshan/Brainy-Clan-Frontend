@@ -4,6 +4,8 @@ import type { Member } from '@/api/types';
 import { canBeAdmin, roleErrorMessage } from '@/features/family/adults';
 import { useUpdateMember } from '@/features/family/hooks';
 import { Card, SectionHeader, Text, ToggleRow } from '@/ui';
+import { usePolicy } from '@/features/auth/hooks';
+import { classCopy } from '@/lib/classroomCopy';
 
 /**
  * Admin: make a member admin or not (`PATCH /family/members/{member}` `role`), saved at once like
@@ -21,6 +23,7 @@ export function MemberRoleSwitch({
   isSelf: boolean;
 }) {
   const { t } = useTranslation();
+  const copyTier = usePolicy()?.tier;
   const update = useUpdateMember(member.id);
   const saved = member.role === 'admin';
   // Show the pending value while the request runs.
@@ -30,8 +33,10 @@ export function MemberRoleSwitch({
       : saved;
 
   const adultsOnly = !saved && !canBeAdmin(member);
-  let hint = value ? t('member.adminOnHint') : t('member.adminOffHint');
-  if (isOwner) hint = t('member.adminOwnerHint');
+  let hint = value
+    ? t(classCopy('member.adminOnHint', copyTier))
+    : t(classCopy('member.adminOffHint', copyTier));
+  if (isOwner) hint = t(classCopy('member.adminOwnerHint', copyTier));
   else if (isSelf) hint = t('member.adminSelfHint');
   else if (adultsOnly) hint = t('member.adminAdultsOnly');
 

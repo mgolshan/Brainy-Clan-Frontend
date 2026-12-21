@@ -18,6 +18,7 @@ import {
   ToggleRow,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 /**
  * Family → Delete family (owner only). Children's accounts are erased, other adults keep their
@@ -26,6 +27,7 @@ import {
  */
 export function DeleteFamilyScreen() {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const me = useMe().data;
   const family = useFamily();
@@ -35,7 +37,7 @@ export function DeleteFamilyScreen() {
   const [typed, setTyped] = useState('');
   const [alsoAccount, setAlsoAccount] = useState(false);
 
-  const title = t('deletion.familyTitle');
+  const title = t(classCopy('deletion.familyTitle', copyTier));
   if (family.isPending) return <Loading />;
   if (family.isError || !me) {
     return (
@@ -50,7 +52,10 @@ export function DeleteFamilyScreen() {
     return (
       <Screen title={title} back>
         <Card>
-          <EmptyState title={t('deletion.ownerOnly')} icon="lock-closed-outline" />
+          <EmptyState
+            title={t(classCopy('deletion.ownerOnly', copyTier))}
+            icon="lock-closed-outline"
+          />
         </Card>
       </Screen>
     );
@@ -70,10 +75,14 @@ export function DeleteFamilyScreen() {
 
       <Card padding="lg" style={{ gap: theme.spacing.sm }}>
         <Text weight="bold">{t('deletion.whatHappens')}</Text>
-        <Point text={t('deletion.familyPointGone')} />
-        {erased > 0 ? <Point text={t('deletion.familyPointErased', { count: erased })} /> : null}
-        {kept > 0 ? <Point text={t('deletion.familyPointKept', { count: kept })} /> : null}
-        <Point text={t('deletion.pointHistory')} />
+        <Point text={t(classCopy('deletion.familyPointGone', copyTier))} />
+        {erased > 0 ? (
+          <Point text={t(classCopy('deletion.familyPointErased', copyTier), { count: erased })} />
+        ) : null}
+        {kept > 0 ? (
+          <Point text={t(classCopy('deletion.familyPointKept', copyTier), { count: kept })} />
+        ) : null}
+        <Point text={t(classCopy('deletion.pointHistory', copyTier))} />
         <Text variant="caption" tone="muted">
           {t('deletion.cannotUndo')}
         </Text>
@@ -82,13 +91,13 @@ export function DeleteFamilyScreen() {
       <Card padding="lg" style={{ gap: theme.spacing.sm }}>
         <ToggleRow
           label={t('deletion.alsoMyAccount')}
-          description={t('deletion.alsoMyAccountHint')}
+          description={t(classCopy('deletion.alsoMyAccountHint', copyTier))}
           value={alsoAccount}
           onValueChange={setAlsoAccount}
           icon="person-remove-outline"
         />
         <TextField
-          label={t('deletion.typeFamilyName', { name: info.name })}
+          label={t(classCopy('deletion.typeFamilyName', copyTier), { name: info.name })}
           value={typed}
           onChangeText={setTyped}
           autoCapitalize="none"
@@ -102,7 +111,11 @@ export function DeleteFamilyScreen() {
           </Text>
         ) : null}
         <Button
-          title={alsoAccount ? t('deletion.familyAndAccountSubmit') : t('deletion.familySubmit')}
+          title={
+            alsoAccount
+              ? t(classCopy('deletion.familyAndAccountSubmit', copyTier))
+              : t(classCopy('deletion.familySubmit', copyTier))
+          }
           variant="danger"
           icon="trash-outline"
           disabled={!confirmed}

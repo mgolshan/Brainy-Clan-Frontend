@@ -7,6 +7,7 @@ import { Point, SubscriptionNotice } from '@/features/account/parts';
 import { useMe } from '@/features/auth/hooks';
 import { errorMessage } from '@/lib/errorMessage';
 import { Button, Card, ErrorState, Loading, Screen, Text, TextField, useTheme } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 const CONFIRM_WORD = 'DELETE';
 
@@ -17,6 +18,7 @@ const CONFIRM_WORD = 'DELETE';
  */
 export function DeleteAccountScreen() {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const me = useMe().data;
   const check = useDeletionCheck();
@@ -56,8 +58,10 @@ export function DeleteAccountScreen() {
           <Point text={t('deletion.pointErased')} />
           <Point text={t('deletion.pointSignOut')} />
           <Point text={t('deletion.pointSocial')} />
-          <Point text={t('deletion.pointHistory')} />
-          {info.deletes_family ? <Point text={t('deletion.pointFamilyToo')} /> : null}
+          <Point text={t(classCopy('deletion.pointHistory', copyTier))} />
+          {info.deletes_family ? (
+            <Point text={t(classCopy('deletion.pointFamilyToo', copyTier))} />
+          ) : null}
           <Text variant="caption" tone="muted">
             {t('deletion.cannotUndo')}
           </Text>
@@ -66,10 +70,10 @@ export function DeleteAccountScreen() {
 
       {ownerBlocked ? (
         <Card variant="tinted" tint={theme.colors.danger} style={{ gap: theme.spacing.sm }}>
-          <Text weight="bold">{t('deletion.ownerTitle')}</Text>
-          <Text>{t('deletion.ownerBody')}</Text>
+          <Text weight="bold">{t(classCopy('deletion.ownerTitle', copyTier))}</Text>
+          <Text>{t(classCopy('deletion.ownerBody', copyTier))}</Text>
           <Button
-            title={t('deletion.familyTitle')}
+            title={t(classCopy('deletion.familyTitle', copyTier))}
             variant="outline"
             icon="people-outline"
             onPress={() => router.push('/delete-family')}
@@ -77,8 +81,8 @@ export function DeleteAccountScreen() {
         </Card>
       ) : managedByAdmin ? (
         <Card variant="tinted" tint={theme.colors.primary} style={{ gap: theme.spacing.sm }}>
-          <Text weight="bold">{t('deletion.managedTitle')}</Text>
-          <Text>{t('deletion.managedBody')}</Text>
+          <Text weight="bold">{t(classCopy('deletion.managedTitle', copyTier))}</Text>
+          <Text>{t(classCopy('deletion.managedBody', copyTier))}</Text>
         </Card>
       ) : info.can_delete ? (
         <Card padding="lg" style={{ gap: theme.spacing.sm }}>

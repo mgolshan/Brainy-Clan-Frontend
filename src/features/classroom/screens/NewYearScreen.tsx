@@ -12,6 +12,7 @@ import {
   CLEAR_KEYS,
   confirmNameMatches,
   newYearBody,
+  newYearDoneLines,
   newYearSummary,
   nextNewYearStep,
   NO_CLEAR,
@@ -68,10 +69,13 @@ export function NewYearScreen() {
                 <Text variant="title" accessibilityLiveRegion="polite">
                   {t('classroom.newYear.doneTitle')}
                 </Text>
-                <Text>{t('classroom.newYear.doneBody')}</Text>
+                {newYearDoneLines(clear).map((key) => (
+                  <Text key={key}>{t(`classroom.newYear.done.${key}`)}</Text>
+                ))}
                 <Button
                   title={t('classroom.newYear.addStudents')}
                   icon="person-add-outline"
+                  variant={clear.students ? 'primary' : 'outline'}
                   onPress={() => router.replace('/classroom/roster')}
                 />
                 <Button

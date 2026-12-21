@@ -46,6 +46,7 @@ import {
   TextField,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 /** "Sent with your message": app version, platform, device (collapsed by default). */
 function ContextDisclosure({ context }: { context: SupportContext }) {
@@ -107,6 +108,7 @@ function SupportForm({
   onSent: (message: SupportMessage) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const topic = useSupportDraft((s) => s.topic);
   const message = useSupportDraft((s) => s.message);
@@ -137,7 +139,7 @@ function SupportForm({
       : errorKind === 'rate_limited'
         ? t('support.rateLimited')
         : errorKind === 'forbidden'
-          ? t('support.forbidden')
+          ? t(classCopy('support.forbidden', copyTier))
           : send.error
             ? errorMessage(send.error, t)
             : null;
@@ -344,6 +346,7 @@ function SupportMessages({ query }: { query: ReturnType<typeof useSupportMessage
  */
 export function ContactSupportScreen() {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const me = useMe().data;
   const isAdmin = useIsAdmin();
   const hydrated = useSupportDraftHydrated();
@@ -365,8 +368,12 @@ export function ContactSupportScreen() {
       <Screen title={t('support.title')} back>
         <Card>
           <EmptyState
-            title={t('support.adminsOnlyTitle')}
-            body={me.policy.is_child ? t('support.askParent') : t('support.askAdmin')}
+            title={t(classCopy('support.adminsOnlyTitle', copyTier))}
+            body={
+              me.policy.is_child && copyTier !== 'classroom'
+                ? t('support.askParent')
+                : t(classCopy('support.askAdmin', copyTier))
+            }
             icon="people-outline"
             emoji="🙋"
           />

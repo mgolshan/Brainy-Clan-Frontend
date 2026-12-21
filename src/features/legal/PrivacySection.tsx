@@ -8,6 +8,7 @@ import { openLegalPage, useExportMyData, useLegal } from '@/features/legal/hooks
 import { useAdPrivacyOptions } from '@/features/play/useAdPrivacyOptions';
 import { errorMessage } from '@/lib/errorMessage';
 import { Card, Divider, Icon, type IconName, ListRow, SectionHeader, Text, useTheme } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 /**
  * Profile → Privacy: Terms / Privacy Policy (from `GET /legal`, hidden when not served),
@@ -17,6 +18,7 @@ import { Card, Divider, Icon, type IconName, ListRow, SectionHeader, Text, useTh
  */
 export function PrivacySection({ policy }: { policy: Policy }) {
   const { t } = useTranslation();
+  const copyTier = policy.tier;
   const theme = useTheme();
   const legal = useLegal().data;
   const exportData = useExportMyData();
@@ -29,7 +31,7 @@ export function PrivacySection({ policy }: { policy: Policy }) {
     if (error instanceof ApiError) {
       if (error.status === 429) return t('legal.exportRateLimited');
       if (error.status === 404) return t('legal.exportUnavailable');
-      if (error.status === 403) return t('legal.exportNotAllowed');
+      if (error.status === 403) return t(classCopy('legal.exportNotAllowed', copyTier));
       return errorMessage(error, t);
     }
     return t('legal.exportFailed');

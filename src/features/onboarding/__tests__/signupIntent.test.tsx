@@ -13,6 +13,7 @@ import {
   signupHref,
   signupIntentAfterFamilyCreated,
   startSignup,
+  teacherIntentPending,
   useSignupIntent,
 } from '@/features/onboarding/signupIntent';
 import { ageFromBirth } from '@/lib/age';
@@ -193,5 +194,18 @@ describe('age gate with the teacher intent', () => {
     expect(classroomAgeMissed(19, served)).toBe(21);
     const none = [{ id: 'classroom', min_owner_age: null }] as never;
     expect(classroomAgeMissed(16, none)).toBeNull();
+  });
+});
+
+describe('teacherIntentPending', () => {
+  it('is on after the teacher door created the class, until the tier is Classroom', () => {
+    expect(teacherIntentPending({ intent: 'classroom', stage: 'paywall' }, 'free')).toBe(true);
+    expect(teacherIntentPending({ intent: 'classroom', stage: 'finish' }, 'free')).toBe(true);
+    expect(teacherIntentPending({ intent: 'classroom', stage: 'finish' }, 'classroom')).toBe(false);
+  });
+  it('is off for the parent door, before the class exists and without an intent', () => {
+    expect(teacherIntentPending({ intent: 'family', stage: 'finish' }, 'free')).toBe(false);
+    expect(teacherIntentPending({ intent: 'classroom', stage: 'signup' }, 'free')).toBe(false);
+    expect(teacherIntentPending({ intent: null, stage: 'signup' }, 'free')).toBe(false);
   });
 });

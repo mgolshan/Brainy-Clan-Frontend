@@ -5,7 +5,10 @@ import {
   summaryCsvPath,
   summaryFileName,
   summaryPath,
+  withUtf8Bom,
 } from '@/features/classroom/summary';
+
+const BOM = String.fromCharCode(0xfeff);
 
 jest.mock('@/store/session', () => ({
   useSession: { getState: () => ({ token: 'test-token', clear: jest.fn() }) },
@@ -50,6 +53,14 @@ describe('summaryFileName', () => {
   });
 });
 
+describe('withUtf8Bom', () => {
+  it('adds a UTF-8 byte order mark once', () => {
+    expect(withUtf8Bom('a,b\n')).toBe(`${BOM}a,b\n`);
+    expect(withUtf8Bom(`${BOM}a,b\n`)).toBe(`${BOM}a,b\n`);
+    expect(withUtf8Bom('')).toBe(BOM);
+  });
+});
+
 describe('fetchSummaryCsv', () => {
   let fetchMock: jest.Mock;
   beforeEach(() => {
@@ -66,11 +77,12 @@ describe('fetchSummaryCsv', () => {
       text: () => Promise.resolve(body),
     });
 
-  it('sends the Bearer token in the header and returns the file text', async () => {
+  it('sends the Bearer token in the header and returns the file text with a BOM', async () => {
+    // fetch's text() drops the server's BOM while decoding; the saved file needs it back.
     fetchMock.mockReturnValueOnce(
-      respond(200, 'text/csv; charset=UTF-8', 'Nickname,Points\nAva,412\n'),
+      respond(200, 'text/csv; charset=UTF-8', 'Nickname,Points\nÉlodie,412\n'),
     );
-    await expect(fetchSummaryCsv('season')).resolves.toBe('Nickname,Points\nAva,412\n');
+    await expect(fetchSummaryCsv('season')).resolves.toBe(`${BOM}Nickname,Points\nÉlodie,412\n`);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/api\/v1\/family\/classroom\/summary\.csv\?period=season$/);
     expect(url).not.toContain('test-token');

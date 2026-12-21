@@ -7,6 +7,7 @@ import {
   chatModeErrorCode,
   chatModeOptions,
   chatModesAllowed,
+  chatTextKeys,
   chatTabVisible,
   composerState,
   effectiveChatMode,
@@ -160,5 +161,26 @@ describe('mode refusals (403)', () => {
   ] as const)('"Not sent" status for %s (classroom %s) → %s', (code, classroom, key) => {
     expect(failedStatusKey(code, classroom)).toBe(key);
     expect(hasKey(key)).toBe(true);
+  });
+});
+
+describe('chatTextKeys', () => {
+  it('names the class chat in a Classroom (live QA: it said "Family chat" to a class)', () => {
+    const keys = chatTextKeys(true);
+    const chat = en.chat as unknown as Record<string, string>;
+    const help = en.help as unknown as Record<string, string>;
+    expect(chat[keys.title.replace('chat.', '')]).toBe('Class chat');
+    expect(chat[keys.emptyTitle.replace('chat.', '')]).not.toMatch(/family/i);
+    expect(chat[keys.emptyBody.replace('chat.', '')]).not.toMatch(/family/i);
+    expect(help[keys.help.replace('help.', '')]).not.toMatch(/family/i);
+  });
+
+  it('keeps the family texts elsewhere', () => {
+    expect(chatTextKeys(false)).toEqual({
+      title: 'chat.title',
+      emptyTitle: 'chat.emptyTitle',
+      emptyBody: 'chat.emptyBody',
+      help: 'help.chat',
+    });
   });
 });

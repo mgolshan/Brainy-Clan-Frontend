@@ -49,6 +49,7 @@ import {
   ToggleRow,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 const STEPS = ['name', 'categories', 'mode', 'period', 'target', 'reward', 'review'] as const;
 type Step = (typeof STEPS)[number];
@@ -259,6 +260,7 @@ interface GoalWizardProps {
  */
 function GoalWizard({ initial, editing }: GoalWizardProps) {
   const { t, i18n } = useTranslation();
+  const copyTier = usePolicy()?.tier;
   const theme = useTheme();
   const policy = usePolicy();
   const goals = useGoals();
@@ -390,7 +392,7 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
               <Text variant="caption">{t('goals.wizard.editNote')}</Text>
             </Card>
           ) : null}
-          <Text tone="muted">{t('goals.wizard.nameHelp')}</Text>
+          <Text tone="muted">{t(classCopy('goals.wizard.nameHelp', copyTier))}</Text>
           <TextField
             label={t('goals.wizard.nameLabel')}
             value={form.name}
@@ -479,7 +481,7 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
             emoji="🤝"
             icon="people-outline"
             title={t('goals.mode.cooperation')}
-            body={t('goals.modeHelp.cooperation')}
+            body={t(classCopy('goals.modeHelp.cooperation', copyTier))}
           />
           <OptionCard
             selected={form.mode === 'competition'}
@@ -545,7 +547,7 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
         <View style={{ gap: theme.spacing.md }}>
           <Text tone="muted">
             {form.mode === 'cooperation'
-              ? t('goals.wizard.targetHelpTeam')
+              ? t(classCopy('goals.wizard.targetHelpTeam', copyTier))
               : t('goals.wizard.targetHelpEach')}
           </Text>
           <TextField
@@ -576,8 +578,8 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
             onPress={() => set('everyone', true)}
             emoji="👨‍👩‍👧‍👦"
             icon="people-outline"
-            title={t('goals.wizard.everyoneOption')}
-            body={t('goals.wizard.everyoneHelp')}
+            title={t(classCopy('goals.wizard.everyoneOption', copyTier))}
+            body={t(classCopy('goals.wizard.everyoneHelp', copyTier))}
           />
           <OptionCard
             selected={!form.everyone}
@@ -631,7 +633,7 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
 
       {current === 'reward' ? (
         <View style={{ gap: theme.spacing.md }}>
-          <Text tone="muted">{t('goals.wizard.rewardHelp')}</Text>
+          <Text tone="muted">{t(classCopy('goals.wizard.rewardHelp', copyTier))}</Text>
           <TextField
             label={t('goals.wizard.rewardLabel')}
             value={form.reward}
@@ -697,7 +699,7 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
               title={t('goals.wizard.whoPlays')}
               subtitle={
                 form.everyone
-                  ? t('goals.wizard.reviewEveryone')
+                  ? t(classCopy('goals.wizard.reviewEveryone', copyTier))
                   : t('goals.summary.players', { count: teamMembers.length })
               }
               onPress={() => setStep(STEPS.indexOf('target'))}

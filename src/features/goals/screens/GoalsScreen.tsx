@@ -18,6 +18,7 @@ import {
   Text,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 /** Policy limit reached? `null` = unlimited. The number comes from the server policy. */
 export function isGoalLimitReached(policy: Policy | undefined, goals: GoalPlan[] | undefined) {
@@ -48,6 +49,7 @@ function openGoal(id: number) {
 /** All family goals; admins can create new ones. */
 export function GoalsScreen() {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const me = useMe().data;
   const policy = usePolicy();
   const isAdmin = useIsAdmin();
@@ -59,7 +61,7 @@ export function GoalsScreen() {
 
   return (
     <Screen
-      title={t('goals.title')}
+      title={t(classCopy('goals.title', copyTier))}
       subtitle={t('goals.subtitle')}
       back
       onRefresh={() => void goals.refetch()}
@@ -87,7 +89,11 @@ export function GoalsScreen() {
             <Card>
               <EmptyState
                 title={t('goals.emptyTitle')}
-                body={isAdmin ? t('goals.emptyAdmin') : t('goals.emptyMember')}
+                body={
+                  isAdmin
+                    ? t(classCopy('goals.emptyAdmin', copyTier))
+                    : t(classCopy('goals.emptyMember', copyTier))
+                }
                 emoji="🎯"
                 icon="flag-outline"
               />

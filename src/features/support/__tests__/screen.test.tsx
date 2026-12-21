@@ -177,6 +177,14 @@ describe('SupportEntry (Profile)', () => {
     const tree = render(<SupportEntry isAdmin={false} isChild onPress={jest.fn()} />);
     expect(texts(tree)).toContain('support.askParent');
   });
+
+  it('tells Classroom students to ask their teacher, not a parent', () => {
+    const tree = render(
+      <SupportEntry isAdmin={false} isChild tier="classroom" onPress={jest.fn()} />,
+    );
+    expect(texts(tree)).toContain('support.askAdminClassroom');
+    expect(texts(tree)).not.toContain('support.askParent');
+  });
 });
 
 describe('SupportMessageRow', () => {

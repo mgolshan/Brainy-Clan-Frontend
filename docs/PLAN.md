@@ -245,8 +245,9 @@ Decisions and backend scope: `../Brainy-Clan-Backend/docs/PLAN.md` "B10". App sc
 - Paywall with the three plans from the RevenueCat offering (monthly, 6 months, annual
   highlighted with the per-month price and saving; trial badges), founding-families offer when
   the offering has it. Prices always come from the store/offering, never hard-coded. Store
-  product IDs: `brainyclan_family_monthly`, `brainyclan_family_6months`,
-  `brainyclan_family_annual` (entitlement `family`; backend PLAN B10).
+  product IDs (since B12, 2026-11-20): nine, `brainyclan_{family|big_clan|classroom}_{monthly|6months|annual}`,
+  same on both stores, with one entitlement and one offering per tier (`family`, `big_clan`,
+  `classroom`; `docs/STORE.md` §11, backend PLAN B12).
 - "Have a code?" field at adult sign-up and on the paywall → `POST /family/referral-code`;
   store offer-code redemption (iOS `presentCodeRedemptionSheet`, Android promo code via Play).
 - Web checkout (Paddle) only where store rules allow an in-app link (US storefronts at the time of
@@ -263,4 +264,5 @@ Decisions and backend scope: `../Brainy-Clan-Backend/docs/PLAN.md` "B10". App sc
 - **Answered by Moe (2026-10-22)** — see "Moe's answers (2026-10-22)" in Decisions.
 - **Still waiting for Moe:** Norton certificate (backend dev only); lawyer review of the legal
   drafts; accounts (Apple Developer, Google Play Console, RevenueCat, AdMob + UMP message, Sentry,
-  EAS) and a production review account; approve or replace the owl mascot "Ollie".
+  EAS) and a production review account. (The owl mascot "Ollie" was answered 2026-10-22: Ollie
+  leads the Clan characters and stays the app icon; see Decisions.)

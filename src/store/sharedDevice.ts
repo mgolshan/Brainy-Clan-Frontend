@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import type { PinResetRequest } from '@/features/sharedDevice/pinGate';
 import { secureStorage } from '@/store/secureStorage';
 
 /** The member a switch is loading ("Loading Sam's world…"), shown until their data is in. */
@@ -27,6 +28,12 @@ interface SharedDeviceState {
    */
   signInNext: boolean;
   setSignInNext: (value: boolean) => void;
+  /**
+   * "Forgot PIN?": the member who asked to sign in again. Once they are signed in again (fresh
+   * token) the app opens the new-PIN screen for them (`pinGate` "reset"). Not persisted.
+   */
+  resetPin: PinResetRequest | null;
+  setResetPin: (request: PinResetRequest | null) => void;
   /** The picker's `auto_lock_minutes` (fallback when the policy has none). Not persisted. */
   pickerAutoLockMinutes: number | null;
   setKey: (key: string | null) => void;
@@ -42,8 +49,10 @@ export const useSharedDevice = create<SharedDeviceState>()(
       hydrated: false,
       switchingTo: null,
       signInNext: false,
+      resetPin: null,
       pickerAutoLockMinutes: null,
       setSignInNext: (signInNext) => set({ signInNext }),
+      setResetPin: (resetPin) => set({ resetPin }),
       setKey: (key) => set({ key }),
       forget: () => set({ key: null, switchingTo: null }),
       setSwitchingTo: (switchingTo) => set({ switchingTo }),

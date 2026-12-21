@@ -273,6 +273,52 @@ export function checklist(onboarding: Onboarding, steps: readonly FlowStep[]): C
   };
 }
 
+/**
+ * "See all steps" under the checklist: the same number as "N of M done" (required steps), with
+ * optional steps named apart (teacher: "See all 7 steps (and 1 optional)"), so the two never
+ * disagree.
+ */
+export function showAllLabel(list: Pick<Checklist, 'items' | 'total'>) {
+  const optional = list.items.length - list.total;
+  return optional > 0
+    ? ({ key: 'onboarding.showAllWithOptional', count: list.total, optional } as const)
+    : ({ key: 'onboarding.showAll', count: list.total, optional: 0 } as const);
+}
+
+/**
+ * The text of a one-time coach mark. The chat tip says "Say hi!" only to someone who can post:
+ * a student in announcements mode reads the teacher's news instead.
+ */
+export function tipTextKey(
+  tip: TipKey,
+  ctx: { kid: boolean; classroom: boolean; canPost: boolean },
+) {
+  const { kid, classroom, canPost } = ctx;
+  switch (tip) {
+    case 'tip_play':
+      if (kid) return 'onboarding.tips.playKid' as const;
+      return classroom
+        ? ('onboarding.tips.playClassroom' as const)
+        : ('onboarding.tips.play' as const);
+    case 'tip_goals':
+      if (kid) return 'onboarding.tips.goalsKid' as const;
+      return classroom
+        ? ('onboarding.tips.goalsClassroom' as const)
+        : ('onboarding.tips.goals' as const);
+    case 'tip_chat':
+      if (!canPost) {
+        if (kid) return 'onboarding.tips.chatReadOnlyKid' as const;
+        return classroom
+          ? ('onboarding.tips.chatReadOnlyClassroom' as const)
+          : ('onboarding.tips.chatReadOnly' as const);
+      }
+      if (kid) return 'onboarding.tips.chatKid' as const;
+      return classroom
+        ? ('onboarding.tips.chatClassroom' as const)
+        : ('onboarding.tips.chat' as const);
+  }
+}
+
 /** The checklist card shows: server has onboarding, member has a flow, not dismissed. */
 export function checklistVisible(
   onboarding: Onboarding | null | undefined,
@@ -301,10 +347,22 @@ export function upgradeStepKey(tier: PaidTier): OnboardingStepKey {
 export function welcomeMarks(
   flow: FlowKey | null,
   tier: FamilyTier | undefined,
+  teacherIntent = false,
 ): OnboardingStepKey[] {
   const key = welcomeStep(flow);
   if (!key) return [];
-  return isPaidTier(tier) ? [key, upgradeStepKey(tier)] : [key];
+  const marks: OnboardingStepKey[] = isPaidTier(tier) ? [key, upgradeStepKey(tier)] : [key];
+  // The teacher already saw the Classroom welcome: it doesn't come again after the upgrade.
+  if (teacherIntent && flow === 'owner') marks.push('classroom_welcome');
+  return marks;
+}
+
+/**
+ * The flow whose words the welcome sheet and the checklist title use: a teacher who signed up
+ * through the teacher door gets the teacher framing while the class is still on the owner flow.
+ */
+export function framingFlow(flow: FlowKey, teacherIntent: boolean): FlowKey {
+  return flow === 'owner' && teacherIntent ? 'teacher' : flow;
 }
 
 /**
@@ -355,6 +413,7 @@ export type StepLabelId =
   | 'firstGame'
   | 'firstGoal'
   | 'sayHi'
+  | 'sayHiClass'
   | 'welcomeFamily'
   | 'avatarWorld'
   | 'familyGoal'
@@ -400,7 +459,8 @@ export function stepLabelId(
     case 'first_goal':
       return flow === 'teacher' ? 'classGoal' : 'firstGoal';
     case 'say_hi':
-      return kid ? 'sayHiKid' : 'sayHi';
+      if (kid) return 'sayHiKid';
+      return flow === 'student' ? 'sayHiClass' : 'sayHi';
     case 'welcome_family':
       return kid ? 'welcomeFamilyKid' : 'welcomeFamily';
     case 'avatar_world':

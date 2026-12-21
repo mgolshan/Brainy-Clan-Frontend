@@ -11,6 +11,7 @@ import { chatTabVisible } from '@/features/chat/modes';
 import { UpgradeWatcher } from '@/features/onboarding/components/UpgradeWatcher';
 import { WorldUnlockWatcher } from '@/features/worlds/WorldUnlockSheet';
 import { useTheme } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -39,6 +40,7 @@ export default function TabsLayout() {
   const chatUnread = useChatBadge();
   // Chat mode `off` (Classroom): the Chat tab is not listed.
   const showChat = chatTabVisible(useMe().data);
+  const copyTier = useMe().data?.family?.tier;
 
   return (
     <>
@@ -88,7 +90,10 @@ export default function TabsLayout() {
         />
         <Tabs.Screen
           name="family"
-          options={{ title: t('tabs.family'), tabBarIcon: tabIcon('people', 'people-outline') }}
+          options={{
+            title: t(classCopy('tabs.family', copyTier)),
+            tabBarIcon: tabIcon('people', 'people-outline'),
+          }}
         />
         <Tabs.Screen
           name="profile"

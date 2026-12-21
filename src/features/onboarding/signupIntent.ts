@@ -93,6 +93,18 @@ export function startSignup(intent: SignupIntent): void {
   if (state.intent !== intent || state.stage !== 'signup') state.choose(intent);
 }
 
+/**
+ * Teacher door, class created but not on Classroom yet (e.g. on web, or before buying): the
+ * server still runs the family `owner` flow, so the app frames it for a teacher (Classroom
+ * welcome, "Set up your class") until the tier is `classroom`.
+ */
+export function teacherIntentPending(
+  state: { intent: SignupIntent | null; stage: IntentStage },
+  tier: FamilyTier | undefined,
+): boolean {
+  return state.intent === 'classroom' && state.stage !== 'signup' && tier !== 'classroom';
+}
+
 export type HomeIntentAction = 'none' | 'clear' | 'openPaywall' | 'showCard';
 
 /**

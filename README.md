@@ -9,6 +9,9 @@ contract in `../Brainy-Clan-Backend/docs/API.md`.
 **Operations (app releases, OTA, store reviews):** [docs/OPERATIONS_HANDBOOK.md](docs/OPERATIONS_HANDBOOK.md);
 the canonical ops handbook is `../Brainy-Clan-Backend/docs/OPERATIONS_HANDBOOK.md`.
 
+**Launching?** Start with `docs/LAUNCH_CHECKLIST.md` in the backend repo
+([../Brainy-Clan-Backend/docs/LAUNCH_CHECKLIST.md](../Brainy-Clan-Backend/docs/LAUNCH_CHECKLIST.md)).
+
 ## Prerequisites
 
 - **Node.js 22 LTS** (the plan's target; SDK 58 needs 22.13+ on the 22 line, or 24.3+). Node 24
@@ -480,7 +483,9 @@ the website. Full product / offering table: `docs/STORE.md` §11.
      Offer Codes) can be redeemed in the app (paywall → "Redeem a store offer code" opens Apple's
      code sheet); map each code to an affiliate in the backend admin.
    - Google Play Console → your app (`app.brainyclan`) → Monetize → Subscriptions → products with
-     the same IDs, each with a monthly / 6-month / yearly base plan. Play only lists products after an app
+     nine subscriptions with the same IDs, each with one base plan of its period (monthly / 6 months /
+     yearly). RevenueCat shows a Play product as `brainyclan_family_monthly:<base plan id>`; the app
+     ignores the `:<base plan>` part. Play only lists products after an app
      build has been uploaded to a testing track (internal testing is enough). Free trials are
      **offers** on the base plan (eligibility "New customer acquisition", phase "Free trial",
      7 days); Play only returns offers the account can still get. **Promo codes** (Monetize →

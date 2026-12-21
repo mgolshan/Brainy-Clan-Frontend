@@ -256,6 +256,7 @@ export function ProfileScreen() {
         <SupportEntry
           isAdmin={member?.role === 'admin'}
           isChild={policy.is_child}
+          tier={policy.tier}
           onPress={() => router.push('/support')}
         />
         <Divider />

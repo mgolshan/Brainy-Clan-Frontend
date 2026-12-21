@@ -95,7 +95,8 @@ throw-away copy) against this list.
 ## 3. Brand assets
 
 - Mascot "Ollie" the owl: `assets/brand/owl.svg` (original, geometric; orange owl on brand blue
-  `#1D6FD8`). **Needs Moe's approval** — it replaces the Expo template icon.
+  `#1D6FD8`). Approved by Moe 2026-10-22 (Ollie leads the Clan characters and stays the app
+  icon; PLAN "Moe's answers"). It replaces the Expo template icon.
 - `npm run brand:render` (`scripts/render-brand.mjs`, devDependency `@resvg/resvg-js`) renders:
   `assets/images/icon.png` (1024², opaque), Android adaptive `android-icon-foreground.png` /
   `-background.png` / `-monochrome.png` (1024², owl inside the 66/108 safe circle),
@@ -301,10 +302,13 @@ rewarded ads; children never see ads.
     visible only inside the family; nothing is published publicly.
   - Parental controls: **Yes** — a parent creates every child profile, can turn chat off per
     child and delete any message; children never see ads or purchases.
-  - App Review Guideline 1.2 (user-generated content) may come up: the controls are parent-side
-    (turn chat off, delete messages, remove a member) plus support@brainyclan.com; there is no
-    in-app "report/block" button because only family members can write. If the reviewer asks
-    for one, it has to be built (not built yet).
+  - App Review Guideline 1.2 (user-generated content) may come up. Only family members can
+    write. **Report** (built 2026-10-24): a member who is not an admin long-presses another
+    member's message → "Report to a parent". The family's admins get a `family_chat_report`
+    push and see the message tagged "Reported"; they can delete it or turn chat off for its
+    author. Reports go to the family's admins only, not to Brainy Clan staff. There is no
+    separate "block" button; the closest control is a parent turning chat off for a member. Other
+    controls: delete any message, remove a member, support@brainyclan.com.
   - Advertising: **Yes** (rewarded videos, teens/adults on the free plan, non-personalized, rated
     G). In-app purchases: **Yes** (Family, Big Clan and Classroom subscriptions).
   - Age assurance: parents create child profiles; birth year/month is asked at sign-up; age
@@ -422,8 +426,10 @@ manager, a child "Sam" (9) and a teen "Alex" (14), a few completed sessions and 
 >
 > **Family chat:** Chat tab — a private group chat for members of this family only (text and
 > emoji; no strangers). A parent can turn chat off for a member (Family tab → member → Family
-> chat) and delete any message (long-press). Messages are deleted automatically after 7 days on
-> the free plan (1 year on a paid plan).
+> chat) and delete any message (long-press). Other members can report a message to the parents
+> (long-press → "Report to a parent"); the parents get a notification and can delete it or turn
+> chat off for its author. Messages are deleted automatically after 7 days on the free plan
+> (1 year on a paid plan).
 >
 > **Classroom (teachers):** on a Classroom plan the teacher (family admin) sees Family tab →
 > Classroom tools: a consent statement (the teacher confirms they are authorised by the school or
@@ -533,7 +539,9 @@ Prices are set in the stores (and Paddle) only — the app shows the store price
   same-level period changes start at the next renewal — the app then says "Plan change
   confirmed … may start with your next billing period"). 7-day free trial on the 6-month and
   annual products of every tier.
-- **Google Play:** one subscription per product id above, each with its base plan. The app passes
+- **Google Play:** nine subscriptions, one per product id above, each with one base plan of its
+  period. RevenueCat names them `<product id>:<base plan id>` (e.g.
+  `brainyclan_family_monthly:<base plan id>`); the app and the server ignore the suffix. The app passes
   the running product (`oldProductIdentifier`) when a family switches plans, so Play replaces the
   subscription instead of adding a second one.
 - **RevenueCat:** one entitlement per tier (ids exactly `family`, `big_clan`, `classroom`, the

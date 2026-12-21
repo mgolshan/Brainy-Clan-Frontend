@@ -62,6 +62,7 @@ import {
   Text,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 function done() {
   if (router.canGoBack()) router.back();
@@ -394,6 +395,7 @@ function tierChoices(
  */
 function ManagedPlan({ sub }: { sub: Subscription }) {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const manage = useManageSubscription();
   const storeErrorText = useStoreErrorText();
   const web = planSource(sub) === 'web';
@@ -407,7 +409,7 @@ function ManagedPlan({ sub }: { sub: Subscription }) {
               ? t('billing.managedOnWebTitle')
               : otherStore
                 ? t('billing.paywall.otherStoreTitle')
-                : t('billing.paywall.alreadyFamily')
+                : t(classCopy('billing.paywall.alreadyFamily', copyTier))
           }
           body={
             web
@@ -418,7 +420,7 @@ function ManagedPlan({ sub }: { sub: Subscription }) {
                       `billing.stores.${sub.store === 'app_store' ? 'app_store' : 'play_store'}`,
                     ),
                   })
-                : t('billing.paywall.alreadyFamilyStore')
+                : t(classCopy('billing.paywall.alreadyFamilyStore', copyTier))
           }
           icon={web ? 'globe-outline' : 'star'}
         />
@@ -461,6 +463,7 @@ function ManageButton({ sub }: { sub: Subscription }) {
 
 function ResultView({ result }: { result: FinalResult }) {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const plan = tierLabel(t, result.tier);
   const activated = result.kind === 'activated';
@@ -472,9 +475,9 @@ function ResultView({ result }: { result: FinalResult }) {
         : t('billing.paywall.delayedTitle');
   const body =
     result.kind === 'activated'
-      ? t('billing.paywall.welcomeBody', { plan })
+      ? t(classCopy('billing.paywall.welcomeBody', copyTier), { plan })
       : result.kind === 'scheduled'
-        ? t('billing.paywall.scheduledBody', { plan })
+        ? t(classCopy('billing.paywall.scheduledBody', copyTier), { plan })
         : t('billing.paywall.delayedBody', { plan });
   return (
     <View style={{ alignItems: 'center', gap: theme.spacing.md }}>
@@ -508,6 +511,7 @@ function ResultView({ result }: { result: FinalResult }) {
  */
 export function PaywallScreen() {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const me = useMe().data;
   const policy = me?.policy;
@@ -557,7 +561,11 @@ export function PaywallScreen() {
       <Screen title={title} back>
         <Card>
           <EmptyState
-            title={t(store.available ? 'billing.paywall.notAllowed' : 'billing.paywall.notInBuild')}
+            title={t(
+              store.available
+                ? classCopy('billing.paywall.notAllowed', copyTier)
+                : 'billing.paywall.notInBuild',
+            )}
             icon="lock-closed-outline"
           />
         </Card>
@@ -629,14 +637,18 @@ export function PaywallScreen() {
       back>
       {changing ? (
         <Card style={{ gap: theme.spacing.sm }}>
-          <Text>{t('billing.paywall.changeBody', { plan: tierLabel(t, currentTier) })}</Text>
+          <Text>
+            {t(classCopy('billing.paywall.changeBody', copyTier), {
+              plan: tierLabel(t, currentTier),
+            })}
+          </Text>
           <ManageButton sub={sub} />
         </Card>
       ) : (
         <Card padding="lg" style={{ gap: theme.spacing.md }}>
           <Unlocks policy={policy} />
           <Text variant="caption" tone="muted">
-            {t('billing.paywall.wholeFamily')}
+            {t(classCopy('billing.paywall.wholeFamily', copyTier))}
           </Text>
         </Card>
       )}

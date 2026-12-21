@@ -30,6 +30,8 @@ import {
   Text,
   useTheme,
 } from '@/ui';
+import { memberLimitText } from '@/features/family/memberLimit';
+import { classCopy } from '@/lib/classroomCopy';
 
 function MemberRow({
   member,
@@ -93,6 +95,7 @@ function InviteRow({ invite }: { invite: Invite }) {
 /** Family tab: members, and for admins pending invites, invite / edit actions and chat safety. */
 export function FamilyScreen() {
   const { t } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const me = useMe().data;
   const policy = usePolicy();
@@ -113,6 +116,7 @@ export function FamilyScreen() {
   const { family: info, members } = family.data;
   const pending = invites.data ?? [];
   const maxMembers = policy?.limits.max_members;
+  const limitText = memberLimitText(copyTier, policy?.limits);
   const used = members.length + pending.length;
   const atLimit = maxMembers !== undefined && used >= maxMembers;
 
@@ -144,8 +148,12 @@ export function FamilyScreen() {
       {isAdmin ? <ClassroomCard family={info} /> : null}
       <Card padding="sm">
         <ListRow
-          title={t('goals.title')}
-          subtitle={isAdmin ? t('family.goalsHintAdmin') : t('family.goalsHint')}
+          title={t(classCopy('goals.title', copyTier))}
+          subtitle={
+            isAdmin
+              ? t(classCopy('family.goalsHintAdmin', copyTier))
+              : t(classCopy('family.goalsHint', copyTier))
+          }
           leading={<Icon name="flag" color={theme.colors.primary} />}
           onPress={() => router.push('/goals')}
         />
@@ -179,7 +187,7 @@ export function FamilyScreen() {
             <Card>
               <EmptyState
                 title={t('family.noInvites')}
-                body={t('family.noInvitesBody')}
+                body={t(classCopy('family.noInvitesBody', copyTier))}
                 emoji="💌"
                 icon="mail-outline"
               />
@@ -196,14 +204,24 @@ export function FamilyScreen() {
           )}
           {atLimit ? (
             <Card variant="tinted" tint={theme.colors.warning}>
-              <Text weight="bold">{t('family.limitTitle')}</Text>
+              <Text weight="bold">{t(limitText.title)}</Text>
               <Text variant="caption" tone="muted">
-                {t('family.limitBody', { max: maxMembers })}
+                {t(limitText.body, limitText.params)}
               </Text>
+              {limitText.contactSupport && isAdmin ? (
+                <Button
+                  title={t('support.entryTitle')}
+                  icon="help-buoy-outline"
+                  variant="ghost"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => router.push('/support')}
+                />
+              ) : null}
             </Card>
           ) : null}
           <Button
-            title={t('family.inviteMember')}
+            title={t(classCopy('family.inviteMember', copyTier))}
             icon="person-add-outline"
             size="lg"
             onPress={() => router.push('/invite')}
@@ -226,7 +244,7 @@ export function FamilyScreen() {
         </>
       ) : (
         <Text variant="caption" tone="muted" align="center">
-          {t('family.adminOnlyHint')}
+          {t(classCopy('family.adminOnlyHint', copyTier))}
         </Text>
       )}
     </Screen>

@@ -49,7 +49,7 @@ function ResumeCard({ payload, compact }: { payload: SessionPayload; compact: bo
 
   const progressText = t(model.progress.key, model.progress.options);
   const statusText =
-    model.status.key === 'play.resume.lives'
+    model.status.key === 'play.resume.lives' || model.status.key === 'onboarding.warmup.intro'
       ? t(model.status.key, model.status.options)
       : t(model.status.key);
 
@@ -69,7 +69,7 @@ function ResumeCard({ payload, compact }: { payload: SessionPayload; compact: bo
               {name}
             </Text>
           </View>
-          {!compact && session.status === 'active' ? (
+          {!compact && model.showLives && session.status === 'active' ? (
             <Hearts total={session.blunder_cap} lost={session.mistakes ?? 0} />
           ) : null}
         </View>

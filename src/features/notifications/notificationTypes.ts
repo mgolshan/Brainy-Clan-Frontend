@@ -1,4 +1,4 @@
-import type { NotificationType } from '@/api/types';
+import type { FamilyTier, NotificationType } from '@/api/types';
 import type { IconName } from '@/ui';
 
 /** Push types the Notifications screen offers, in display order. */
@@ -25,4 +25,30 @@ export function visibleNotificationTypes(memberIsAdmin: boolean) {
 /** Value shown when an older backend doesn't send a type yet (the newer ones default to on). */
 export function notificationTypeDefault(key: NotificationType): boolean {
   return key === 'family_chat' || key === 'family_chat_report';
+}
+
+/** Types whose label or hint says "family": a Classroom gets the `…Classroom` text. */
+const CLASS_LABELS = ['family_activity', 'family_chat'] as const;
+const CLASS_HINTS = [
+  'goal_reached',
+  'family_activity',
+  'family_chat',
+  'family_chat_report',
+] as const;
+
+/** Label and hint keys of a notification type, in class words on the Classroom tier. */
+export function notificationTypeText(key: NotificationType, tier: FamilyTier | null | undefined) {
+  const classroom = tier === 'classroom';
+  const label = CLASS_LABELS.find((k) => k === key);
+  const hint = CLASS_HINTS.find((k) => k === key);
+  return {
+    label:
+      classroom && label
+        ? (`notifications.types.${label}Classroom` as const)
+        : (`notifications.types.${key}` as const),
+    hint:
+      classroom && hint
+        ? (`notifications.typeHints.${hint}Classroom` as const)
+        : (`notifications.typeHints.${key}` as const),
+  };
 }

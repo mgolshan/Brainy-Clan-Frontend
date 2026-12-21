@@ -36,6 +36,7 @@ import {
   Text,
   useTheme,
 } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 function HistoryRow({
   entry,
@@ -146,6 +147,7 @@ function ReachedSound() {
 
 export function GoalDetailScreen({ id }: { id: number }) {
   const { t, i18n } = useTranslation();
+  const copyTier = useMe().data?.family?.tier;
   const theme = useTheme();
   const isAdmin = useIsAdmin();
   const me = useMe().data;
@@ -248,7 +250,7 @@ export function GoalDetailScreen({ id }: { id: number }) {
       </View>
       <Text tone="muted">
         {g.mode === 'cooperation'
-          ? t('goals.modeHelp.cooperation')
+          ? t(classCopy('goals.modeHelp.cooperation', copyTier))
           : t('goals.modeHelp.competition')}
       </Text>
 
@@ -315,7 +317,7 @@ export function GoalDetailScreen({ id }: { id: number }) {
           <View style={styles.memberChip}>
             <Badge label={t('goals.summary.everyone')} icon="people-outline" tone="primary" />
             <Text variant="caption" tone="muted" style={styles.flex}>
-              {t('goals.everyoneNote')}
+              {t(classCopy('goals.everyoneNote', copyTier))}
             </Text>
           </View>
         ) : null}
