@@ -548,6 +548,17 @@ themes (light/dark).
 
 ## Log
 
+
+### 2026-12-21 More goal name and reward ideas
+
+- Moe: the goal wizard's idea chips (3 names, 4 rewards) are useful; suggest more.
+- `src/features/goals/ideas.ts`: 14 family names and 14 family rewards (each reward with an emoji), plus 10
+  Classroom names and 10 Classroom rewards (shown when `policy.tier` is `classroom`, so a class never gets
+  "Pizza Friday"). The wizard shows 6 at a time and a **More ideas** chip (shuffle icon) moves to the next 6,
+  wrapping around, so a small phone never gets a wall of chips. The field placeholder follows the first idea shown.
+- en + fr strings (`goals.ideas.*`); the old `name1` / `reward1` keys keep their text (FTUE ready-made goal).
+- Tests: `src/features/goals/__tests__/ideas.test.ts` (every key in en and fr, within the 60/120 limits, unique,
+  family vs class lists, paging wraps and stays full).
 ### 2026-12-13 Family round ("Pass the tablet", app)
 
 - Contract: API.md "Family round (contract 2026-12-13)" + PLAN.md decision "Family round" (backend

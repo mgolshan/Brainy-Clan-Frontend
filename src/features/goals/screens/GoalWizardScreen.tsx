@@ -21,6 +21,7 @@ import {
   type GoalFormState,
 } from '@/features/goals/goalForm';
 import { useCreateGoal, useGoal, useGoals, useUpdateGoal } from '@/features/goals/hooks';
+import { ideaKeys, ideaPage } from '@/features/goals/ideas';
 import { GoalLimitHint, isGoalLimitReached } from '@/features/goals/screens/GoalsScreen';
 import { startDateOptions } from '@/features/goals/time';
 import { useCategories } from '@/features/play/api';
@@ -52,13 +53,6 @@ import {
 const STEPS = ['name', 'categories', 'mode', 'period', 'target', 'reward', 'review'] as const;
 type Step = (typeof STEPS)[number];
 
-const NAME_IDEAS = ['goals.ideas.name1', 'goals.ideas.name2', 'goals.ideas.name3'] as const;
-const REWARD_IDEAS = [
-  'goals.ideas.reward1',
-  'goals.ideas.reward2',
-  'goals.ideas.reward3',
-  'goals.ideas.reward4',
-] as const;
 const TARGET_PRESETS = [20, 50, 100, 200, 500];
 
 function StepDots({ index }: { index: number }) {
@@ -279,6 +273,12 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<GoalFormState>(initial);
   const [startChoice, setStartChoice] = useState<keyof typeof dates>('today');
+  const [ideaPages, setIdeaPages] = useState({ name: 0, reward: 0 });
+  const isClassroom = policy?.tier === 'classroom';
+  const nameIdeas = ideaPage(ideaKeys('name', isClassroom), ideaPages.name);
+  const rewardIdeas = ideaPage(ideaKeys('reward', isClassroom), ideaPages.reward);
+  const moreIdeas = (kind: 'name' | 'reward') =>
+    setIdeaPages((pages) => ({ ...pages, [kind]: pages[kind] + 1 }));
   const startsOn = dates[startChoice];
   const errors = formErrors(save.error, t, ['name', 'target_points', 'category_ids', 'starts_on']);
   const set = <K extends keyof GoalFormState>(key: K, value: GoalFormState[K]) =>
@@ -396,11 +396,11 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
             value={form.name}
             onChangeText={(v) => set('name', v)}
             maxLength={60}
-            placeholder={t('goals.ideas.name1')}
+            placeholder={t(nameIdeas[0])}
             error={errors.field('name')}
           />
           <View style={styles.wrap}>
-            {NAME_IDEAS.map((k) => (
+            {nameIdeas.map((k) => (
               <Chip
                 key={k}
                 label={t(k)}
@@ -408,6 +408,12 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
                 onPress={() => set('name', t(k))}
               />
             ))}
+            <Chip
+              label={t('goals.ideas.more')}
+              icon="shuffle-outline"
+              accessibilityLabel={t('goals.ideas.moreLabel')}
+              onPress={() => moreIdeas('name')}
+            />
           </View>
         </View>
       ) : null}
@@ -631,10 +637,10 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
             value={form.reward}
             onChangeText={(v) => set('reward', v)}
             maxLength={120}
-            placeholder={t('goals.ideas.reward1')}
+            placeholder={t(rewardIdeas[0])}
           />
           <View style={styles.wrap}>
-            {REWARD_IDEAS.map((k) => (
+            {rewardIdeas.map((k) => (
               <Chip
                 key={k}
                 label={t(k)}
@@ -642,6 +648,12 @@ function GoalWizard({ initial, editing }: GoalWizardProps) {
                 onPress={() => set('reward', t(k))}
               />
             ))}
+            <Chip
+              label={t('goals.ideas.more')}
+              icon="shuffle-outline"
+              accessibilityLabel={t('goals.ideas.moreLabel')}
+              onPress={() => moreIdeas('reward')}
+            />
           </View>
           {form.reward.trim() ? <RewardBanner reward={form.reward.trim()} /> : null}
         </View>
