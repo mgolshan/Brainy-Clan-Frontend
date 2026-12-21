@@ -20,3 +20,11 @@ describe('homeTextKeys', () => {
     }
   });
 });
+
+describe('homeTextKeys with the teacher-door intent (class still on Free)', () => {
+  it('uses the class texts before the upgrade', () => {
+    expect(homeTextKeys('free', true).goal).toBe('home.familyGoalClassroom');
+    expect(homeTextKeys('free', true).leaderboard).toBe('home.leaderboardClassroom');
+    expect(homeTextKeys('free', false).goal).toBe('home.familyGoal');
+  });
+});

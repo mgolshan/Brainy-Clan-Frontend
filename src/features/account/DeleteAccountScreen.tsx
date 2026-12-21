@@ -49,7 +49,7 @@ export function DeleteAccountScreen() {
       subtitle={managedByAdmin ? undefined : t('deletion.accountSubtitle')}
       back>
       {info.active_subscription && !managedByAdmin ? (
-        <SubscriptionNotice store={info.store} />
+        <SubscriptionNotice store={info.store} tier={copyTier} />
       ) : null}
 
       {managedByAdmin ? null : (

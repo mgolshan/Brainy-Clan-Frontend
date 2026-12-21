@@ -179,7 +179,7 @@ export function rosterServerErrors(
     result.general =
       room !== null
         ? t('classroom.roster.limitReached', { count: room })
-        : t('errors.memberLimitReached');
+        : t('errors.memberLimitReachedClassroom');
     return result;
   }
   if (error.status === 422) {

@@ -207,7 +207,9 @@ describe('rosterServerErrors', () => {
     expect(rosterServerErrors(limit, rows, t, 2).general).toBe(
       'classroom.roster.limitReached {"count":2}',
     );
-    expect(rosterServerErrors(limit, rows, t, null).general).toBe('errors.memberLimitReached');
+    expect(rosterServerErrors(limit, rows, t, null).general).toBe(
+      'errors.memberLimitReachedClassroom',
+    );
   });
 
   it('uses the shared messages for everything else', () => {

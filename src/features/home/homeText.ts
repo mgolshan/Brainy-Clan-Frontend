@@ -3,10 +3,11 @@ import { isClassroom } from '@/features/chat/modes';
 
 /**
  * Home's section texts: a Classroom talks about the class ("Class goal", "This week's class
- * ranking"), every other plan about the family.
+ * ranking"), every other plan about the family. `teacherIntent`: signed up through the teacher
+ * door and still before Classroom (`teacherIntentPending`), so the class words already apply.
  */
-export function homeTextKeys(tier: FamilyTier | null | undefined) {
-  return isClassroom(tier)
+export function homeTextKeys(tier: FamilyTier | null | undefined, teacherIntent = false) {
+  return teacherIntent || isClassroom(tier)
     ? ({
         goal: 'home.familyGoalClassroom',
         noGoalTitle: 'home.noGoalTitleClassroom',

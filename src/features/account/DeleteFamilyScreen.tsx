@@ -71,7 +71,9 @@ export function DeleteFamilyScreen() {
 
   return (
     <Screen title={title} subtitle={info.name} back>
-      {check.data?.active_subscription ? <SubscriptionNotice store={check.data.store} /> : null}
+      {check.data?.active_subscription ? (
+        <SubscriptionNotice store={check.data.store} tier={copyTier} />
+      ) : null}
 
       <Card padding="lg" style={{ gap: theme.spacing.sm }}>
         <Text weight="bold">{t('deletion.whatHappens')}</Text>

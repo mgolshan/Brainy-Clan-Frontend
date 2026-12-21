@@ -14,6 +14,7 @@ import { homeTextKeys } from '@/features/home/homeText';
 import { useCurrentSession } from '@/features/play/api';
 import { ClassroomSetupCard } from '@/features/onboarding/components/ClassroomSetupCard';
 import { GettingStartedCard } from '@/features/onboarding/components/GettingStartedCard';
+import { teacherIntentPending, useSignupIntent } from '@/features/onboarding/signupIntent';
 import { ResumeGameCard } from '@/features/play/components/ResumeGameCard';
 import { useMeStats } from '@/features/profile/hooks';
 import { SwitchPlayerButton } from '@/features/sharedDevice/components/SwitchPlayerButton';
@@ -89,7 +90,12 @@ export function HomeScreen() {
   const currentRound = useCurrentRound();
   const isAdmin = useIsAdmin();
   const mainGoal = pickMainGoal(goals.data);
-  const text = homeTextKeys(me?.family?.tier);
+  const intent = useSignupIntent((s) => s.intent);
+  const intentStage = useSignupIntent((s) => s.stage);
+  const text = homeTextKeys(
+    me?.family?.tier,
+    teacherIntentPending({ intent, stage: intentStage }, me?.policy.tier),
+  );
   const name = me?.member?.nickname ?? me?.user.display_name ?? '';
 
   return (

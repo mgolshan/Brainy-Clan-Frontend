@@ -63,6 +63,10 @@ export const CLASSROOM_COPY_KEYS = [
   'support.adminsOnlyTitle',
   'support.forbidden',
   'legal.exportNotAllowed',
+  'errors.memberLimitReached',
+  'deletion.cancelStoreGeneric',
+  'sharedDevice.limitBody',
+  'sharedDevice.limitBodyNoCount',
 ] as const;
 
 export type ClassroomCopyKey = (typeof CLASSROOM_COPY_KEYS)[number];

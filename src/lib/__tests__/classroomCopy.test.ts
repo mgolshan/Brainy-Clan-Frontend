@@ -26,3 +26,14 @@ describe('classCopy', () => {
     },
   );
 });
+
+describe('shared-device limit in a Classroom', () => {
+  it('points to the Class tab', () => {
+    expect(classCopy('sharedDevice.limitBody', 'classroom')).toBe(
+      'sharedDevice.limitBodyClassroom',
+    );
+    expect(en.sharedDevice.limitBodyClassroom_other).toMatch(/Class tab/);
+    expect(en.sharedDevice.limitBodyNoCountClassroom).toMatch(/Class tab/);
+    expect(fr.sharedDevice.limitBodyNoCountClassroom).toMatch(/onglet Classe/);
+  });
+});

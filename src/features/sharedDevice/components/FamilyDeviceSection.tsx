@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { ApiError } from '@/api/client';
-import type { MePayload } from '@/api/types';
+import type { FamilyTier, MePayload } from '@/api/types';
 import { HelpLink } from '@/features/help/HelpLink';
 import { NewPinFlow } from '@/features/sharedDevice/components/NewPinFlow';
 import { PinPad } from '@/features/sharedDevice/components/PinPad';
@@ -18,6 +18,7 @@ import {
 import { isWrongPin, pinErrorMessage, usePinLock } from '@/features/sharedDevice/pinLock';
 import { errorMessage } from '@/lib/errorMessage';
 import { Button, Card, Icon, SectionHeader, Text, TextField, useTheme } from '@/ui';
+import { classCopy } from '@/lib/classroomCopy';
 
 /** `name` is 1–40 characters (API.md). */
 export const DEVICE_NAME_MAX = 40;
@@ -29,7 +30,7 @@ export function canManageSharedDevice(me: MePayload | undefined): boolean {
 
 type Step = 'idle' | 'name' | 'createPin' | 'confirm';
 
-function LimitNotice({ max }: { max: number | undefined }) {
+function LimitNotice({ max, tier }: { max: number | undefined; tier: FamilyTier | undefined }) {
   const { t } = useTranslation();
   const theme = useTheme();
   return (
@@ -39,8 +40,8 @@ function LimitNotice({ max }: { max: number | undefined }) {
       </Text>
       <Text variant="caption" tone="muted">
         {max !== undefined
-          ? t('sharedDevice.limitBody', { count: max })
-          : t('sharedDevice.limitBodyNoCount')}
+          ? t(classCopy('sharedDevice.limitBody', tier), { count: max })
+          : t(classCopy('sharedDevice.limitBodyNoCount', tier))}
       </Text>
     </Card>
   );
@@ -183,7 +184,7 @@ function TurnOn({ me }: { me: MePayload }) {
         </View>
       ) : null}
 
-      {limit ? <LimitNotice max={me.policy.shared_devices?.max} /> : null}
+      {limit ? <LimitNotice max={me.policy.shared_devices?.max} tier={me.family?.tier} /> : null}
       {step === 'createPin' && turnOn.error && !limit ? (
         <Text tone="danger" align="center">
           {pinErrorMessage(t, turnOn.error, ['current_pin', 'name'])}

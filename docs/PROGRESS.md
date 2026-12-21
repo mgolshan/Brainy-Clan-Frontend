@@ -633,8 +633,12 @@ themes (light/dark).
   `classroom_welcome`, so it doesn't repeat after the upgrade (checked with a second QA teacher,
   `qa.teacher2+1797881821566@brainyclan.test`, class "QA Free Class", Free). Locale keys added with targeted
   line inserts (French register test: account/support texts use "vous").
-  Still family words for that Free teacher on Home ("No family goal yet", "family ranking"): Home follows the
-  tier, not the sign-up intent.
+  Leftovers done after commit b93a30f: Home uses the class texts for that Free teacher too
+  (`homeTextKeys(tier, teacherIntent)`); account deletion's store-cancel note ("Your class has an active
+  subscription", `storeCancelText`); `member_limit_reached` on an invite or a roster in a Classroom → "Your
+  class is full. Remove a student first, or contact support."; the shared-device limit points to the "Class
+  tab" in a Classroom. Tests for each; the Home intent case is unit-tested only (signing in again clears the
+  stored intent, so the QA teacher can't show it live without a new sign-up).
 - Tooling note: Metro started with `CI=1` does not watch files (edits need a restart).
 
 ### 2026-12-21 More goal name and reward ideas

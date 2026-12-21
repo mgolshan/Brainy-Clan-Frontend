@@ -123,9 +123,7 @@ describe('inviteErrorMessage', () => {
   });
 
   it('keeps the usual message for other errors', () => {
-    expect(inviteErrorMessage(err(403, 'member_limit_reached'), t, 'classroom', 2)).toBe(
-      'errors.memberLimitReached',
-    );
+    expect(inviteErrorMessage(err(403, 'forbidden'), t, 'classroom', 2)).toBe('errors.forbidden');
   });
 });
 
@@ -139,5 +137,17 @@ describe('roleErrorMessage', () => {
     const other = err(422, 'validation_failed', { nickname: ['Too long'] });
     expect(roleErrorMessage(other, t)).toBe('Too long');
     expect(roleErrorMessage(err(403, 'forbidden'), t)).toBe('errors.forbidden');
+  });
+});
+
+describe('inviteErrorMessage member_limit_reached', () => {
+  it('says the class is full in a Classroom (no "this plan" limit)', () => {
+    expect(inviteErrorMessage(err(403, 'member_limit_reached'), t, 'family', null)).toBe(
+      'errors.memberLimitReached',
+    );
+    expect(inviteErrorMessage(err(403, 'member_limit_reached'), t, 'classroom', 2)).toBe(
+      'errors.memberLimitReachedClassroom',
+    );
+    expect(en.errors.memberLimitReachedClassroom).toMatch(/class is full/i);
   });
 });

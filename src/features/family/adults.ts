@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import type { AgeBand, FamilyTier, Invite, Member, Policy } from '@/api/types';
 import { errorMessage } from '@/lib/errorMessage';
+import { classCopy } from '@/lib/classroomCopy';
 
 /**
  * Adult seats and admin roles (B12 step 3, every tier), pure logic.
@@ -84,6 +85,10 @@ export function inviteErrorMessage(
 ): string {
   if (error instanceof ApiError && error.code === 'adult_limit_reached') {
     return adultLimitMessage(t, tier, max);
+  }
+  if (error instanceof ApiError && error.code === 'member_limit_reached') {
+    // Classroom is the biggest plan: "the class is full", not "this plan's limit".
+    return t(classCopy('errors.memberLimitReached', tier));
   }
   return errorMessage(error, t);
 }
