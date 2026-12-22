@@ -1,11 +1,23 @@
 import { memo, type ComponentType } from 'react';
 import { StyleSheet, Text as RNText, View } from 'react-native';
 
+import {
+  CodeBreakerScene,
+  CrossMathScene,
+  MathSprintScene,
+  MemoryMatchScene,
+  NonogramScene,
+  PatternScene,
+  SpotDifferenceScene,
+  WisdomScene,
+  WordSearchScene,
+} from '@/features/app/welcomeCard/WelcomeGameScenes';
 import type { WelcomeScene } from '@/features/app/welcomeCard/welcomeContent';
 import { fontFor, useTheme, withAlpha, type Theme } from '@/ui';
 
 /**
- * The welcome card's little game pictures: plain Views and Text with fixed sample data (no image
+ * The welcome card's little game pictures (one per kind of game; nine more in
+ * `WelcomeGameScenes.tsx`): plain Views and Text with fixed sample data (no image
  * files, no SVG, no network), coloured by the active world. Decorative inside a fixed
  * `SCENE_WIDTH` × `SCENE_HEIGHT` box; the caller gives the box its short accessibility label.
  */
@@ -272,6 +284,15 @@ const SCENES: Record<WelcomeScene, ComponentType<{ theme: Theme }>> = {
   maze: Maze,
   quiz: Quiz,
   podium: Podium,
+  codeBreaker: CodeBreakerScene,
+  memoryMatch: MemoryMatchScene,
+  pattern: PatternScene,
+  nonogram: NonogramScene,
+  spotDifference: SpotDifferenceScene,
+  crossMath: CrossMathScene,
+  wordSearch: WordSearchScene,
+  mathSprint: MathSprintScene,
+  wisdom: WisdomScene,
 };
 
 /** One game picture in its fixed box (hidden from screen readers; the box carries the label). */

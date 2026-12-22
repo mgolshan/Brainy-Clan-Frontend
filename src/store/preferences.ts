@@ -11,6 +11,9 @@ interface PreferencesState {
   /** Index of the boot welcome card's last line, so the next start shows another one. */
   lastWelcomeLine: number | null;
   setLastWelcomeLine: (index: number) => void;
+  /** Key of the boot welcome card's last picture, so the next start shows another one. */
+  lastWelcomeScene: string | null;
+  setLastWelcomeScene: (scene: string) => void;
 }
 
 export const usePreferences = create<PreferencesState>()(
@@ -20,6 +23,8 @@ export const usePreferences = create<PreferencesState>()(
       setColorScheme: (colorScheme) => set({ colorScheme }),
       lastWelcomeLine: null,
       setLastWelcomeLine: (lastWelcomeLine) => set({ lastWelcomeLine }),
+      lastWelcomeScene: null,
+      setLastWelcomeScene: (lastWelcomeScene) => set({ lastWelcomeScene }),
     }),
     {
       name: 'brainyclan.preferences',

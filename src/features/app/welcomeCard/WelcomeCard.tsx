@@ -33,8 +33,25 @@ function rememberLine(index: number) {
   }
 }
 
+/** The picture shown last time (a key; anything unknown is ignored by `pickScene`). */
+function readLastScene(): string | null {
+  try {
+    return usePreferences.getState().lastWelcomeScene;
+  } catch {
+    return null;
+  }
+}
+
+function rememberScene(scene: WelcomeScene) {
+  try {
+    usePreferences.getState().setLastWelcomeScene(scene);
+  } catch {
+    // Not remembering only means the next start may repeat this picture.
+  }
+}
+
 interface WelcomeCardProps {
-  /** Fixed line / picture (dev preview); random otherwise (the line never repeats last time's). */
+  /** Fixed line / picture (dev preview); random otherwise (neither repeats last time's). */
   lineIndex?: number;
   scene?: WelcomeScene;
 }
@@ -49,7 +66,7 @@ export function WelcomeCard({ lineIndex, scene }: WelcomeCardProps) {
   const theme = useTheme();
   const [picked] = useState(() => ({
     line: lineIndex ?? pickLineIndex(readLastLine()),
-    scene: scene ?? pickScene(),
+    scene: scene ?? pickScene(readLastScene()),
   }));
   const index = lineIndex ?? picked.line;
   const shownScene = scene ?? picked.scene;
@@ -58,6 +75,9 @@ export function WelcomeCard({ lineIndex, scene }: WelcomeCardProps) {
   useEffect(() => {
     if (lineIndex === undefined) rememberLine(picked.line);
   }, [lineIndex, picked.line]);
+  useEffect(() => {
+    if (scene === undefined) rememberScene(picked.scene);
+  }, [scene, picked.scene]);
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.colors.background }]}>

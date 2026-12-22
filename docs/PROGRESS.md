@@ -592,6 +592,26 @@ ready at first render: card skipped`; signed-in boot with `/me` held 1 s by the 
   slow boot, dispose; the hook incl. "never comes back"), `WelcomeCard.render.test.tsx` (6
   worlds × 4 pictures, a11y labels, scale 1.6, remembered line, throwing store, render cost).
 - Checks: typecheck, lint, format:check, jest 99 suites / 1640 tests (28 new), `npx expo export --platform web` bundles.
+- **Every game type pictured (same day, follow-up):** 9 more scenes in `WelcomeGameScenes.tsx`, so
+  all 12 challenge types of `registry.ts` appear (quiz = multiple choice, podium = family play):
+  Code Breaker (locked secret line, two guesses with filled ✓ / open ↔ markers), Memory Match
+  (face-down cards, one matched pair face up with a simple ring shape), Pattern & Sequence (four
+  pads lit 1-2-3, the current one ringed, plus the sequence dots), Nonogram (5×5 heart with clues,
+  four rows solved, ✕ for empty cells), Spot the Difference (two little framed pictures, the extra
+  balloon circled), Cross Math (3 + 4 = 7 grid with the 4 just placed, an open square and a tray),
+  word search (letter grid with BRAIN marked), Math Sprint (timer chip, 6 × 7, typed 42, keypad),
+  Wisdom card (quote mark, grey bars for the quote and the author: no real quote). Same rules:
+  plain Views/Text, fixed data, 184×124 box, `useTheme()` colours, one label each (en + fr).
+  13 scenes; still one per start, and now never the same as last start (`lastWelcomeScene` key in
+  the preferences store, read/write in try/catch; an unknown stored key counts as none). Boot
+  timing rule unchanged. Jest render (whole card, warm, median ms): sudoku 4, maze 6, quiz 3,
+  podium 4, codeBreaker 5–6, memoryMatch 4, pattern 3, nonogram 6, spotDifference 4, crossMath 6,
+  wordSearch 5, mathSprint 5, wisdom 1 (test bound tightened to < 15 ms). `/dev/welcome` takes
+  every scene key; `view=all` lists all 13 pictures and 12 lines, scrolling. Screenshots (headless
+  Edge, 390×763, every scene in modern light, jungle light, space dark, plus view=all): outside
+  the repo. Tests: every picture in 8 worlds/schemes, labels en + fr (unique, no leftovers), scene
+  picker no-repeat over 2000 picks + edges + broken stored key, remembered scene, preview scene not
+  stored. Checks: typecheck, lint, format:check, jest 99 suites / 1650 tests, web export bundles.
 
 ### 2026-12-21 Family flows run against the live backend (web)
 

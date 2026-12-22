@@ -20,8 +20,30 @@ export const WELCOME_LINE_KEYS = [
 ] as const;
 export type WelcomeLineKey = (typeof WELCOME_LINE_KEYS)[number];
 
-export const WELCOME_SCENES = ['sudoku', 'maze', 'quiz', 'podium'] as const;
+/**
+ * One picture per kind of game (the quiz stands for multiple choice, the podium for playing as a
+ * family). The stored "last scene" is the key, so reordering or adding scenes is safe.
+ */
+export const WELCOME_SCENES = [
+  'sudoku',
+  'maze',
+  'quiz',
+  'podium',
+  'codeBreaker',
+  'memoryMatch',
+  'pattern',
+  'nonogram',
+  'spotDifference',
+  'crossMath',
+  'wordSearch',
+  'mathSprint',
+  'wisdom',
+] as const;
 export type WelcomeScene = (typeof WELCOME_SCENES)[number];
+
+export function isWelcomeScene(value: unknown): value is WelcomeScene {
+  return typeof value === 'string' && (WELCOME_SCENES as readonly string[]).includes(value);
+}
 
 /**
  * A random index in `[0, count)`, never `last` (when `last` is a valid index and there is more
@@ -47,7 +69,11 @@ export function pickLineIndex(
   return pickIndexAvoiding(WELCOME_LINE_KEYS.length, last, random);
 }
 
-/** Any of the scenes (repeats allowed: four pictures, so a repeat is part of the fun). */
-export function pickScene(random: () => number = Math.random): WelcomeScene {
-  return WELCOME_SCENES[pickIndexAvoiding(WELCOME_SCENES.length, null, random)];
+/**
+ * The scene to show this boot, never the one shown last time (an unknown stored value means
+ * "no last scene"). Picked independently of the line.
+ */
+export function pickScene(last: unknown, random: () => number = Math.random): WelcomeScene {
+  const lastIndex = isWelcomeScene(last) ? WELCOME_SCENES.indexOf(last) : null;
+  return WELCOME_SCENES[pickIndexAvoiding(WELCOME_SCENES.length, lastIndex, random)];
 }

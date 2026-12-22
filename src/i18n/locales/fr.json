@@ -22,7 +22,16 @@
       "sudoku": "Une grille de sudoku",
       "maze": "Un labyrinthe avec une étoile",
       "quiz": "Une question de quiz",
-      "podium": "Le tableau des scores de la famille"
+      "podium": "Le tableau des scores de la famille",
+      "codeBreaker": "Une énigme de code secret",
+      "memoryMatch": "Un jeu de mémoire",
+      "pattern": "Un jeu de suite logique",
+      "nonogram": "Une image mystère (nonogramme)",
+      "spotDifference": "Un jeu des différences",
+      "crossMath": "Une grille de calcul croisé",
+      "wordSearch": "Des mots mêlés",
+      "mathSprint": "Un sprint de calcul",
+      "wisdom": "Une carte de sagesse"
     }
   },
   "tabs": {

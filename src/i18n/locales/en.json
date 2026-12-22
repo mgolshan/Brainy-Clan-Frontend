@@ -22,7 +22,16 @@
       "sudoku": "A Sudoku puzzle",
       "maze": "A maze with a star",
       "quiz": "A quiz question",
-      "podium": "A family scoreboard"
+      "podium": "A family scoreboard",
+      "codeBreaker": "A Code Breaker puzzle",
+      "memoryMatch": "A Memory Match game",
+      "pattern": "A Pattern & Sequence game",
+      "nonogram": "A picture puzzle (nonogram)",
+      "spotDifference": "A Spot the Difference picture",
+      "crossMath": "A Cross Math puzzle",
+      "wordSearch": "A word search",
+      "mathSprint": "A Math Sprint",
+      "wisdom": "A wisdom card"
     }
   },
   "tabs": {

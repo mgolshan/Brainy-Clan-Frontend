@@ -9,13 +9,15 @@ import {
   WELCOME_SCENES,
   type WelcomeScene,
 } from '@/features/app/welcomeCard/welcomeContent';
-import { WelcomeScenePicture } from '@/features/app/welcomeCard/WelcomeScenes';
+import { SCENE_WIDTH, WelcomeScenePicture } from '@/features/app/welcomeCard/WelcomeScenes';
 import { Card, Overline, Text, ThemeProvider, useTheme, WORLD_ORDER } from '@/ui';
 
 /**
- * Dev-only preview of the boot welcome card: `/dev/welcome`. Query: line (0–11), scene (sudoku |
- * maze | quiz | podium), world, scheme, scale, motion (off), lang, view (all = every line and
- * picture on one page). Tap the card to step to the next line and picture.
+ * Dev-only preview of the boot welcome card: `/dev/welcome`. Query: line (0–11), scene (a key of
+ * `WELCOME_SCENES`: sudoku, maze, quiz, podium, codeBreaker, memoryMatch, pattern, nonogram,
+ * spotDifference, crossMath, wordSearch, mathSprint, wisdom), world, scheme, scale, motion (off),
+ * lang, view (all = every picture and every line on one scrolling page). Tap the card to step to
+ * the next line and picture.
  */
 
 function AllLines() {
@@ -23,14 +25,16 @@ function AllLines() {
   const theme = useTheme();
   return (
     <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
+      style={[styles.fill, { backgroundColor: theme.colors.background }]}
       contentContainerStyle={[styles.list, { padding: theme.spacing.lg, gap: theme.spacing.md }]}>
       <Text variant="heading">{t('dev.welcomeTitle')}</Text>
       <View style={[styles.wrap, { gap: theme.spacing.md }]}>
         {WELCOME_SCENES.map((scene) => (
           <Card key={scene} padding="sm">
-            <WelcomeScenePicture scene={scene} />
-            <Overline align="center">{t(`welcomeCard.scenes.${scene}`)}</Overline>
+            <View style={[styles.tile, { gap: theme.spacing.xs }]}>
+              <WelcomeScenePicture scene={scene} />
+              <Overline align="center">{t(`welcomeCard.scenes.${scene}`)}</Overline>
+            </View>
           </Card>
         ))}
       </View>
@@ -104,5 +108,6 @@ export function WelcomeCardPreview({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   list: { flexGrow: 1 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  tile: { width: SCENE_WIDTH },
 });

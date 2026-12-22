@@ -1,4 +1,5 @@
 import {
+  isWelcomeScene,
   pickIndexAvoiding,
   pickLineIndex,
   pickScene,
@@ -58,10 +59,35 @@ describe('pickLineIndex', () => {
 });
 
 describe('pickScene', () => {
-  it('picks every scene', () => {
+  it('has one picture per kind of game, all different', () => {
+    expect(WELCOME_SCENES).toHaveLength(13);
+    expect(new Set(WELCOME_SCENES).size).toBe(WELCOME_SCENES.length);
+  });
+
+  it('picks every scene and never the same one twice in a row', () => {
     const random = seeded(7);
-    const seen = new Set(Array.from({ length: 200 }, () => pickScene(random)));
+    let last: string | null = null;
+    const seen = new Set<string>();
+    for (let i = 0; i < 2000; i++) {
+      const next = pickScene(last, random);
+      expect(next).not.toBe(last);
+      expect(isWelcomeScene(next)).toBe(true);
+      seen.add(next);
+      last = next;
+    }
     expect([...seen].sort()).toEqual([...WELCOME_SCENES].sort());
+  });
+
+  it('skips over the last scene at both ends of the random range', () => {
+    expect(pickScene('sudoku', () => 0)).toBe('maze');
+    expect(pickScene('wisdom', () => 0.99999)).toBe('mathSprint');
+    expect(pickScene(null, () => 0.99999)).toBe('wisdom');
+  });
+
+  it('treats an unknown or broken stored scene as "no last scene"', () => {
+    for (const last of [null, undefined, '', 'chess', 3, {}, 'constructor', 'toString']) {
+      expect(pickScene(last, () => 0)).toBe('sudoku');
+    }
   });
 });
 
@@ -80,8 +106,23 @@ describe('welcome lines', () => {
       expect((text as string).length).toBeLessThanOrEqual(60);
     }
     for (const scene of WELCOME_SCENES) {
-      expect(typeof lookup(tree, `welcomeCard.scenes.${scene}`)).toBe('string');
+      const label = lookup(tree, `welcomeCard.scenes.${scene}`);
+      expect(typeof label).toBe('string');
+      expect((label as string).length).toBeGreaterThan(3);
+      expect((label as string).length).toBeLessThanOrEqual(40);
     }
+  });
+
+  it.each([
+    ['en', en],
+    ['fr', fr],
+  ])('have a different picture label for every scene in %s', (_lang, tree) => {
+    const labels = WELCOME_SCENES.map((s) => lookup(tree, `welcomeCard.scenes.${s}`));
+    expect(new Set(labels).size).toBe(WELCOME_SCENES.length);
+    // No leftover labels for scenes that no longer exist.
+    expect(Object.keys((tree as typeof en).welcomeCard.scenes).sort()).toEqual(
+      [...WELCOME_SCENES].sort(),
+    );
   });
 
   it('are all different', () => {
