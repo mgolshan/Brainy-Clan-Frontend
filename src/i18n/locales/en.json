@@ -3,6 +3,28 @@
     "title": "Brainy Clan",
     "tagline": "Learn and play together as a family."
   },
+  "welcomeCard": {
+    "lines": {
+      "brainTime": "Turn screen time into brain time.",
+      "growsBrains": "Screen time that grows brains.",
+      "playTogether": "Play together. Grow together.",
+      "stronger": "Every game makes your brain a little stronger.",
+      "curious": "Curious minds are happy minds.",
+      "smallWins": "Small wins add up to big smiles.",
+      "adventure": "Every question is a new adventure.",
+      "clan": "Learning is more fun with your clan.",
+      "everyTry": "Every try teaches you something new.",
+      "today": "Today is a great day to learn something.",
+      "spark": "One more puzzle, one more spark.",
+      "cheer": "Families that play together cheer together."
+    },
+    "scenes": {
+      "sudoku": "A Sudoku puzzle",
+      "maze": "A maze with a star",
+      "quiz": "A quiz question",
+      "podium": "A family scoreboard"
+    }
+  },
   "tabs": {
     "home": "Home",
     "play": "Play",
@@ -287,6 +309,7 @@
     "goalInsideA11y": "Some topics inside count toward {{names}}"
   },
   "dev": {
+    "welcomeTitle": "Welcome card",
     "themesTitle": "Theme preview",
     "themesSubtitle": "Developer tool: every base component in every theme.",
     "theme": "Theme",

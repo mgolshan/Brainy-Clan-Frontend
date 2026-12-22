@@ -3,6 +3,28 @@
     "title": "Brainy Clan",
     "tagline": "Apprendre et jouer ensemble, en famille."
   },
+  "welcomeCard": {
+    "lines": {
+      "brainTime": "Transforme ton temps d’écran en temps de réflexion.",
+      "growsBrains": "Du temps d’écran qui fait grandir les cerveaux.",
+      "playTogether": "Jouer ensemble. Grandir ensemble.",
+      "stronger": "Chaque jeu rend ton cerveau un peu plus fort.",
+      "curious": "Un esprit curieux est un esprit heureux.",
+      "smallWins": "Les petites victoires font les grands sourires.",
+      "adventure": "Chaque question est une nouvelle aventure.",
+      "clan": "Apprendre, c’est encore plus amusant avec ton clan.",
+      "everyTry": "Chaque essai t’apprend quelque chose de nouveau.",
+      "today": "Aujourd’hui est une belle journée pour apprendre.",
+      "spark": "Un casse-tête de plus, une étincelle de plus.",
+      "cheer": "En famille, on joue et on s’encourage."
+    },
+    "scenes": {
+      "sudoku": "Une grille de sudoku",
+      "maze": "Un labyrinthe avec une étoile",
+      "quiz": "Une question de quiz",
+      "podium": "Le tableau des scores de la famille"
+    }
+  },
   "tabs": {
     "home": "Accueil",
     "play": "Jouer",
@@ -305,6 +327,7 @@
     "goalInsideA11y": "Certains sujets à l'intérieur comptent pour {{names}}"
   },
   "dev": {
+    "welcomeTitle": "Carte d’accueil",
     "themesTitle": "Aperçu des thèmes",
     "themesSubtitle": "Outil de développement : chaque composant de base dans chaque thème.",
     "theme": "Thème",

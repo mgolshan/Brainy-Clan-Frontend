@@ -21,6 +21,8 @@ import { queryClient, wireQueryClientToDevice } from '@/api/queryClient';
 import { AppThemeProvider } from '@/features/app/AppThemeProvider';
 import { resetMemberState } from '@/features/app/resetMemberState';
 import { useMinVersionGate } from '@/features/app/useHealth';
+import { useBootCardGate } from '@/features/app/welcomeCard/bootCardGate';
+import { BootWelcomeCard } from '@/features/app/welcomeCard/WelcomeCard';
 import { initMonitoring, setMonitoringMember, withMonitoring } from '@/features/app/sentry';
 import { useLocaleSync } from '@/features/app/useLocaleSync';
 import { useMe } from '@/features/auth/hooks';
@@ -203,8 +205,12 @@ function RootNavigator() {
   });
   useNotificationDeepLinks(hydrated && !updateRequired && signedIn && hasFamily && !needsLegal);
 
+  const loading = !hydrated || (waitingForMe && me.isPending);
+  // App start only: plain background for the first 400 ms, then the welcome card (kept ≥ 1.2 s
+  // once shown) until loading is done; a fast boot never sees it (rule in `bootCardGate.ts`).
+  const bootPhase = useBootCardGate(loading);
   let blocking: ReactNode = null;
-  if (!hydrated || (waitingForMe && me.isPending)) {
+  if (loading) {
     blocking = <Loading label={t('common.loading')} />;
   } else if (waitingForMe && me.isError && !updateRequired) {
     blocking = <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
@@ -216,6 +222,10 @@ function RootNavigator() {
     <NavThemeProvider value={navTheme}>
       {switching && switchingTo ? (
         <SwitchingScreen key={switchingTo.memberId} member={switchingTo} />
+      ) : bootPhase === 'card' ? (
+        <BootWelcomeCard />
+      ) : bootPhase === 'blank' ? (
+        <View style={[styles.flex, { backgroundColor: theme.colors.background }]} />
       ) : blocking ? (
         <View style={[styles.flex, styles.center, { backgroundColor: theme.colors.background }]}>
           {blocking}
@@ -283,6 +293,7 @@ function RootNavigator() {
               <Stack.Screen name="dev/play" />
               <Stack.Screen name="dev/shared" />
               <Stack.Screen name="dev/round" />
+              <Stack.Screen name="dev/welcome" />
             </Stack.Protected>
           </Stack>
         </View>

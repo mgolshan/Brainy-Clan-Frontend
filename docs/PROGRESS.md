@@ -548,6 +548,51 @@ themes (light/dark).
 
 ## Log
 
+### 2026-12-22 Boot welcome card (app)
+
+- **What:** after the native splash (unchanged: Ollie on blue), a slow app start shows a card with
+  one warm, rotating line and a small game picture while the app really loads (session restore +
+  `GET /me`). It replaces the old "Loading…" spinner of the root layout's boot gap only; later
+  loading states (after sign-in, refetches) keep their spinners. Code: `src/features/app/welcomeCard/`
+  (`bootCardGate.ts` timing, `welcomeContent.ts` lines + pickers, `WelcomeCard.tsx`,
+  `WelcomeScenes.tsx`), wired in `app/_layout.tsx`.
+- **Timing rule** (`bootCardGate.ts`): the clock starts when the root navigator first renders (= the
+  splash hides). Boot done within **400 ms** → no card at all (plain theme background bridges the
+  gap, no flash). Still loading at 400 ms → card; once shown it stays **≥ 1.2 s**, then the app goes
+  on the moment loading is done. Nothing extra is waited for (no network, images or storage for
+  the card). Worst case added: 1.2 s (boot done just after 400 ms → first screen at 1.6 s); boots
+  longer than 1.6 s gain nothing. Once done it never comes back in that app run.
+- **Content:** 12 lines (en + fr, `welcomeCard.lines.*`, French uses "tu"), picked at random but
+  never the same as last start (index kept in the persisted preferences store as
+  `lastWelcomeLine`, reads/writes in try/catch). 4 pictures drawn with plain Views/Text and fixed
+  data (4×4 Sudoku with a just-filled cell, a maze with the walker, a dotted way and a star, a quiz
+  card "2 + 3 = ?" with the right pill lit, a family podium with round faces), coloured by
+  `useTheme()`, picked independently. Clan avatar SVGs were tried for the podium but cost ~40 ms
+  in the render test (SVG parsing), so the podium uses simple faces.
+- **Theme:** whatever `AppThemeProvider` gives at that moment: the `me` cache is not persisted, so
+  at boot it is `modern` (light/dark from the system or the stored preference). World scene
+  background drawn static when the world has one.
+- **Accessibility:** the line is read once (`accessibilityLabel`, polite live region), the picture
+  is one image with a short label ("A Sudoku puzzle"); fade-in only when motion is allowed; the
+  card scrolls instead of clipping, and from text scale 1.3 the line drops to the `title` size.
+- **Measured:** production web bundle in headless Edge, cold boot, card render + commit
+  **5.9 / 6.2 / 9.1 ms** (temporary timing log, removed). Dev build `Profiler` (kept, `__DEV__`
+  only, `[welcome-card] render …`): ~12–13 ms cold. Jest (react-test-renderer, warm, median):
+  sudoku 4, maze 6, quiz 3, podium 4 ms. Web boot checks: signed-out boot → `[welcome-card] boot
+ready at first render: card skipped`; signed-in boot with `/me` held 1 s by the test → card shown
+  at 400 ms, boot ready at 1011 ms, card hidden after 1212 ms on screen.
+- **Not reused** for the shared-device "Loading Sam's world…" screen: it shows for 700 ms
+  (`MIN_SWITCH_MS`), too short to read a line, and lengthening it would slow every switch.
+- Dev preview: `/dev/welcome` (query `line`, `scene`, `world`, `scheme`, `scale`, `motion=off`,
+  `lang`, `view=all`; tap to step through lines and pictures). Screenshots (headless Edge, 390×763
+  and 375×647, modern / jungle / space light + dark, classic at scale 1.6 en + fr, iPad neon dark):
+  outside the repo.
+- Tests: `welcomeContent.test.ts` (no repeat over 2000 picks, edges, broken stored index, all
+  lines/labels in en + fr), `bootCardGate.test.tsx` (fake timers: fast boot, card held to 1.6 s,
+  slow boot, dispose; the hook incl. "never comes back"), `WelcomeCard.render.test.tsx` (6
+  worlds × 4 pictures, a11y labels, scale 1.6, remembered line, throwing store, render cost).
+- Checks: typecheck, lint, format:check, jest 99 suites / 1640 tests (28 new), `npx expo export --platform web` bundles.
+
 ### 2026-12-21 Family flows run against the live backend (web)
 
 - Headless Edge on web (390×763) against the real local backend; scripts and screenshots outside the repo.

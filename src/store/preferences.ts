@@ -8,6 +8,9 @@ export type ColorSchemePreference = 'system' | 'light' | 'dark';
 interface PreferencesState {
   colorScheme: ColorSchemePreference;
   setColorScheme: (value: ColorSchemePreference) => void;
+  /** Index of the boot welcome card's last line, so the next start shows another one. */
+  lastWelcomeLine: number | null;
+  setLastWelcomeLine: (index: number) => void;
 }
 
 export const usePreferences = create<PreferencesState>()(
@@ -15,6 +18,8 @@ export const usePreferences = create<PreferencesState>()(
     (set) => ({
       colorScheme: 'system',
       setColorScheme: (colorScheme) => set({ colorScheme }),
+      lastWelcomeLine: null,
+      setLastWelcomeLine: (lastWelcomeLine) => set({ lastWelcomeLine }),
     }),
     {
       name: 'brainyclan.preferences',

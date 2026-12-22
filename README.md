@@ -104,6 +104,10 @@ in Family → member).
 
 - Dev builds show a **Theme preview** button on the welcome screen and in Profile → About.
 - On web, open `http://localhost:8081/dev/themes` directly.
+- The boot welcome card (shown only when the app start takes longer than 400 ms):
+  `http://localhost:8081/dev/welcome` — query `line` (0–11), `scene` (sudoku | maze | quiz |
+  podium), `world`, `scheme`, `scale`, `motion=off`, `lang`, or `view=all` for every line and
+  picture; tap the card to step through them.
 
 Flip theme, light/dark, text size and reduce motion; tap an answer in the Play section to see
 the feedback, try every puzzle (Sudoku 4×4 / 9×9, Math Sprint, anagram, missing letter, word
