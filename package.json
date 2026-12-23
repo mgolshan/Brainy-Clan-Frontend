@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/andika": "^0.4.1",
     "@expo-google-fonts/atkinson-hyperlegible": "^0.4.1",
     "@expo-google-fonts/baloo-2": "^0.4.2",
     "@expo-google-fonts/chakra-petch": "^0.4.1",

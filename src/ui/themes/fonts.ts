@@ -1,3 +1,4 @@
+import { Andika_700Bold } from '@expo-google-fonts/andika/700Bold';
 import { AtkinsonHyperlegible_400Regular } from '@expo-google-fonts/atkinson-hyperlegible/400Regular';
 import { AtkinsonHyperlegible_700Bold } from '@expo-google-fonts/atkinson-hyperlegible/700Bold';
 import { Baloo2_600SemiBold } from '@expo-google-fonts/baloo-2/600SemiBold';
@@ -71,6 +72,11 @@ export const themeFonts = {
   ChakraPetch_500Medium,
   ChakraPetch_600SemiBold,
   ChakraPetch_700Bold,
+  // Lesson subtitles (any theme): Andika, made for beginning readers (single-storey a and g).
+  Andika_700Bold,
 } as const;
 
 export type FontName = keyof typeof themeFonts;
+
+/** Font of the lesson player's subtitles, the same in every theme (`OutlinedText`). */
+export const subtitleFont: FontName = 'Andika_700Bold';

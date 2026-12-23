@@ -8,6 +8,20 @@ is typed from it (never guess shapes; contract changes happen there first). In d
 
 Design doc: https://claude.ai/code/artifact/47b231d3-1586-470a-865b-5ea4b6349434 (read it fully before starting a build step)
 
+## Content rules (always apply)
+
+Moe's rules for ALL content, text and pictures (details: `../Brainy-Clan-Backend/docs/PLAN.md` decisions "Content
+neutrality rules" and "Picture and people rules"); apply them without being reminded:
+
+- Text: no woke culture, no hate, no brainwashing, no political or cultural bias, no
+  misinformation, no sexual content, nothing transgender or LGBTQ+ related, no religion; no
+  French inclusive writing ("·e", "iel").
+- Pictures and people (AI pictures, illustrations, screenshots, marketing, avatars): no woke,
+  religious or cult ideology or symbols; natural people in ordinary modern clothes; no hijab or
+  other religious head coverings; no ethnic/traditional costumes; men without big beards; friendly
+  natural faces (no aggressive expressions unless the scene needs one); nothing about sexuality or
+  LGBTQ+; one family in a picture shares the same ethnicity and skin tone.
+
 ## Stack (locked decisions)
 
 - Expo SDK 58 (React Native 0.88, React 19.3), TypeScript strict, Expo Router (file-based routes in `app/`)

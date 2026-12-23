@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Lesson, LessonDetail, LessonScene } from '@/api/types';
 import { cardPaddingFor } from '@/challenges/fit';
@@ -71,8 +71,8 @@ function useLessonColor(lesson: Lesson): string {
 // Watch
 // ---------------------------------------------------------------------------
 
-/** Window too short for picture + caption below (landscape phone): caption over the picture. */
-const OVERLAY_MAX_HEIGHT = 560;
+/** Landscape window this short (phone on its side): bars take less room. */
+const SHORT_MAX_HEIGHT = 560;
 
 function WatchView({
   lesson,
@@ -91,9 +91,10 @@ function WatchView({
   const theme = useTheme();
   const c = theme.colors;
   const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const player = useLessonPlayer(scenes, { narration });
-  const captions = usePreferences((s) => s.lessonCaptions);
-  const setCaptions = usePreferences((s) => s.setLessonCaptions);
+  const subtitles = usePreferences((s) => s.lessonCaptions);
+  const setSubtitles = usePreferences((s) => s.setLessonCaptions);
   const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
   const { state, scene } = player;
   const nav = useContext(LessonNavContext);
@@ -104,34 +105,27 @@ function WatchView({
 
   if (!scene) return null;
   const imageFailed = !scene.image_url || failedImages.has(scene.image_url);
-  const overlay = window.width > window.height && window.height < OVERLAY_MAX_HEIGHT;
-  // Leave room for the bars (and the caption below in portrait).
-  const reserved = overlay ? 150 : 300;
+  const short = window.width > window.height && window.height < SHORT_MAX_HEIGHT;
+  // Room for the bars (measured from the theme, so big touch targets still fit): padding, the
+  // top bar, the title (hidden on short landscape windows), the controls and the gaps.
+  const gap = theme.spacing.md;
+  const topBar = Math.max(44, theme.touchTarget) + 12;
+  const controls = Math.max(64, theme.touchTarget + 16) + 12;
+  const title = short ? 0 : theme.type.label.lineHeight + gap;
+  const reserved = insets.top + insets.bottom + gap * 4 + topBar + controls + title + 8;
   const frameWidth = Math.max(
     240,
-    Math.min(window.width - theme.spacing.lg * 2, 880, ((window.height - reserved) * 16) / 9),
+    Math.min(window.width - theme.spacing.lg * 2, 960, ((window.height - reserved) * 16) / 9),
   );
-  const showCaption = captions && !imageFailed && !!scene.caption;
-
-  const caption = showCaption ? (
-    <View
-      accessibilityLiveRegion="polite"
-      testID="scene-caption"
-      style={[
-        overlay ? styles.overlayCaption : styles.caption,
-        {
-          backgroundColor: overlay ? withAlpha(c.surface, 0.94) : c.surface,
-          borderColor: theme.key === 'classic' ? c.borderStrong : c.border,
-          borderWidth: theme.borderWidth,
-          borderRadius: theme.radius.lg,
-          padding: theme.spacing.md,
-        },
-      ]}>
-      <Text variant={overlay ? 'body' : 'bodyLarge'} weight="medium">
-        {scene.caption}
-      </Text>
-    </View>
-  ) : null;
+  // Big text scales make the buttons wide: on a narrow column the scene counter (also told by
+  // the progress bar) gives way and the buttons sit closer, so the row never runs off screen.
+  const small = Math.max(44, theme.touchTarget);
+  const big = Math.max(64, theme.touchTarget + 16);
+  const rowWidth = window.width - insets.left - insets.right - theme.spacing.sm * 2;
+  const buttons = small * 4 + big;
+  const COUNTER = 40;
+  const controlsGap = buttons + COUNTER + gap * 5 <= rowWidth ? gap : theme.spacing.sm;
+  const roomy = buttons + COUNTER + controlsGap * 5 <= rowWidth;
 
   return (
     <SafeAreaView
@@ -151,19 +145,22 @@ function WatchView({
             progress={player.progress}
           />
           <ControlButton
-            icon={captions ? 'chatbox-ellipses' : 'chatbox-outline'}
-            label={captions ? t('lessons.player.captionsHide') : t('lessons.player.captionsShow')}
-            onPress={() => setCaptions(!captions)}
-            testID="captions-toggle"
+            glyph={t('lessons.player.subtitlesGlyph')}
+            label={subtitles ? t('lessons.player.subtitlesOn') : t('lessons.player.subtitlesOff')}
+            selected={subtitles}
+            onPress={() => setSubtitles(!subtitles)}
+            testID="subtitles-toggle"
           />
         </View>
 
-        <Text variant="label" tone="muted" numberOfLines={1} accessibilityRole="header">
-          {lesson.title}
-        </Text>
+        {short ? null : (
+          <Text variant="label" tone="muted" numberOfLines={1} accessibilityRole="header">
+            {lesson.title}
+          </Text>
+        )}
 
-        {/* Picture and caption, centred in the space between the bars. */}
-        <View style={[styles.stage, { gap: theme.spacing.md }]}>
+        {/* The picture (with its subtitles), centred in the space between the bars. */}
+        <View style={styles.stage}>
           <View>
             <ScenePicture
               key={`${state.run}`}
@@ -171,6 +168,7 @@ function WatchView({
               progress={player.progress}
               color={color}
               failed={imageFailed}
+              subtitles={subtitles}
               onError={(url) => setFailedImages((prev) => new Set(prev).add(url))}
             />
             {!state.playing && !state.finished ? (
@@ -185,13 +183,10 @@ function WatchView({
                 </Text>
               </View>
             ) : null}
-            {overlay ? caption : null}
           </View>
-
-          {overlay ? null : caption}
         </View>
 
-        <View style={[styles.controls, { gap: theme.spacing.md }]}>
+        <View style={[styles.controls, { gap: controlsGap }]}>
           <ControlButton
             icon="refresh"
             label={t('lessons.player.replay')}
@@ -217,14 +212,16 @@ function WatchView({
             onPress={player.next}
             testID="lesson-next"
           />
-          <View style={[styles.counter, { minWidth: Math.max(44, theme.touchTarget) }]}>
-            <Text variant="label" tone="muted" style={styles.tabular}>
-              {t('lessons.player.sceneOf', {
-                current: Math.min(scenes.length, state.index + 1),
-                total: scenes.length,
-              })}
-            </Text>
-          </View>
+          {roomy ? (
+            <View style={[styles.counter, { minWidth: COUNTER }]}>
+              <Text variant="label" tone="muted" style={styles.tabular}>
+                {t('lessons.player.sceneOf', {
+                  current: Math.min(scenes.length, state.index + 1),
+                  total: scenes.length,
+                })}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
     </SafeAreaView>
@@ -617,8 +614,6 @@ const styles = StyleSheet.create({
   stage: { flex: 1, justifyContent: 'center' },
   column: { flex: 1, width: '100%', alignSelf: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center' },
-  caption: {},
-  overlayCaption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
   pausedChip: { position: 'absolute', top: 10, left: 10, paddingHorizontal: 8, paddingVertical: 3 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   counter: { alignItems: 'center' },

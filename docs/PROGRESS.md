@@ -549,6 +549,28 @@ themes (light/dark).
 
 ## Log
 
+### 2026-12-23 Lesson player: outlined subtitles + CC toggle (app)
+
+- **Subtitles over the picture** like video subtitles: bottom of the picture, centred, white
+  text with a dark outline (`src/ui/components/OutlinedText.tsx`: 16 dark copies of the text
+  shifted around a circle behind the white fill, same box so lines wrap identically; works the
+  same on iOS, Android and web; the copies are hidden from screen readers, so the caption is read
+  once). Size from `src/features/lessons/subtitles.ts` (picture width, member text scale × OS
+  font scale, kept within 0.9–1.35): at most 3 lines and ~40% of the picture, stepping the font
+  down for long captions; at the smallest size it wraps instead of cutting. The old caption card
+  below the picture is gone, so the picture is larger.
+- **Font:** Andika Bold (`@expo-google-fonts/andika`, SIL, made for beginning readers:
+  single-storey a and g, clear shapes), only for subtitles (`subtitleFont` in
+  `src/ui/themes/fonts.ts`); the themes keep their own fonts elsewhere.
+- **CC button** in the top bar (label "Subtitles on/off", fr « Sous-titres activés/désactivés »),
+  filled when on, remembered per member (`preferences.lessonCaptions`, default on). Off: nothing
+  covers the picture, narration still plays. A picture that fails shows the outlined caption on
+  the themed background when subtitles are on, a small placeholder when off.
+- Layout: the space for the bars is computed from the theme (touch targets, safe area); short
+  landscape windows hide the lesson title; with big text scales the scene counter gives way so
+  the controls stay on screen. Checked on web at phone, tablet, wide and landscape sizes in
+  modern and playful, light and dark, on light and dark pictures.
+
 ### 2026-12-22 Watch & Learn: short illustrated lessons (app)
 
 - **What:** API.md "Lessons" (contract 2026-12-22). The **Play** tab is now **Learn** (fr

@@ -22,6 +22,7 @@ export {
 export { Hearts } from '@/ui/components/Hearts';
 export { Icon, type IconName } from '@/ui/components/Icon';
 export { Divider, ListRow } from '@/ui/components/ListRow';
+export { OutlinedText } from '@/ui/components/OutlinedText';
 export { PressableScale } from '@/ui/components/PressableScale';
 export { ProgressBar } from '@/ui/components/ProgressBar';
 export { Screen, type ScreenListParts, type ScreenProps } from '@/ui/components/Screen';

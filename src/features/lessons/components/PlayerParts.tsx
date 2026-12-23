@@ -1,17 +1,23 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { PixelRatio, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import type { LessonScene } from '@/api/types';
 import { effectiveMotion, motionFrames } from '@/features/lessons/model';
-import { Icon, PressableScale, Text, useTheme, withAlpha, type IconName } from '@/ui';
+import { subtitleLayout } from '@/features/lessons/subtitles';
+import { Icon, OutlinedText, PressableScale, Text, useTheme, withAlpha, type IconName } from '@/ui';
+
+/** Before the frame is measured (first render, tests): a phone-sized picture. */
+const DEFAULT_FRAME_WIDTH = 340;
 
 /**
  * The scene's picture with a slow pan/zoom (`motion`, `still` with reduced motion) driven by the
- * player's `progress` (0 → 1 over the scene, frozen while paused). A picture that fails to load
- * gives way to the caption on a themed background (API.md "Lessons").
+ * player's `progress` (0 → 1 over the scene, frozen while paused), and the caption drawn over its
+ * bottom as outlined subtitles when `subtitles` is on. A picture that fails to load gives way to
+ * a themed background (API.md "Lessons"): the caption in the middle when subtitles are on, a small
+ * neutral placeholder when they are off.
  */
 export function ScenePicture({
   scene,
@@ -19,13 +25,16 @@ export function ScenePicture({
   color,
   failed,
   onError,
+  subtitles = true,
 }: {
   scene: LessonScene;
   progress: SharedValue<number>;
   color: string;
-  /** No picture, or it failed to load: the caption shows in the frame instead. */
+  /** No picture, or it failed to load. */
   failed: boolean;
   onError: (url: string) => void;
+  /** Show the caption over the picture (member preference). */
+  subtitles?: boolean;
 }) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
@@ -38,6 +47,26 @@ export function ScenePicture({
     const x = (frames.from.x + (frames.to.x - frames.from.x) * p) * width;
     return { transform: [{ translateX: x }, { scale }] };
   });
+
+  const caption = scene.caption?.trim() ?? '';
+  const showText = subtitles && caption !== '';
+  const frameWidth = width || DEFAULT_FRAME_WIDTH;
+  const sub = subtitleLayout(
+    frameWidth,
+    (frameWidth * 9) / 16,
+    caption,
+    theme.textScale * PixelRatio.getFontScale(),
+  );
+  const subtitle = showText ? (
+    <OutlinedText
+      fontSize={sub.fontSize}
+      lineHeight={sub.lineHeight}
+      outline={sub.outline}
+      live
+      testID="scene-caption">
+      {caption}
+    </OutlinedText>
+  ) : null;
 
   const dark = theme.scheme === 'dark';
   return (
@@ -55,32 +84,38 @@ export function ScenePicture({
       testID="scene-picture">
       {failed ? (
         <View
-          style={[styles.fallback, { padding: theme.spacing.lg }]}
+          style={[styles.fallback, { paddingHorizontal: sub.padX }]}
           testID="scene-picture-fallback">
-          {scene.caption ? (
-            <Text variant="title" align="center" accessibilityLiveRegion="polite">
-              {scene.caption}
-            </Text>
-          ) : (
-            <Icon name="image-outline" size={40} color={withAlpha(color, 0.9)} />
-          )}
+          {subtitle ?? <Icon name="image-outline" size={40} color={withAlpha(color, 0.9)} />}
         </View>
       ) : (
-        <Animated.View style={[StyleSheet.absoluteFill, motion === 'still' ? null : animated]}>
-          <Image
-            key={scene.image_url}
-            source={{ uri: scene.image_url ?? undefined }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            transition={theme.reducedMotion ? 0 : 250}
-            onError={() => {
-              if (scene.image_url) onError(scene.image_url);
-            }}
-            accessible={!!scene.image_alt}
-            accessibilityLabel={scene.image_alt ?? undefined}
-            accessibilityIgnoresInvertColors
-          />
-        </Animated.View>
+        <>
+          <Animated.View style={[StyleSheet.absoluteFill, motion === 'still' ? null : animated]}>
+            <Image
+              key={scene.image_url}
+              source={{ uri: scene.image_url ?? undefined }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              transition={theme.reducedMotion ? 0 : 250}
+              onError={() => {
+                if (scene.image_url) onError(scene.image_url);
+              }}
+              accessible={!!scene.image_alt}
+              accessibilityLabel={scene.image_alt ?? undefined}
+              accessibilityIgnoresInvertColors
+            />
+          </Animated.View>
+          {subtitle ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.subtitles,
+                { paddingHorizontal: sub.padX, paddingBottom: sub.padBottom },
+              ]}>
+              {subtitle}
+            </View>
+          ) : null}
+        </>
       )}
     </View>
   );
@@ -134,16 +169,22 @@ export function SceneProgress({
 /** Round icon button of the player controls. */
 export function ControlButton({
   icon,
+  glyph,
   label,
   onPress,
   size = 'md',
+  selected,
   disabled,
   testID,
 }: {
-  icon: IconName;
+  icon?: IconName;
+  /** Short text instead of an icon (the "CC" subtitles button). */
+  glyph?: string;
   label: string;
   onPress: () => void;
   size?: 'md' | 'lg';
+  /** A toggle that is on: tinted with the primary colour. */
+  selected?: boolean;
   disabled?: boolean;
   testID?: string;
 }) {
@@ -157,7 +198,10 @@ export function ControlButton({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{
+        disabled: !!disabled,
+        ...(selected === undefined ? null : { selected }),
+      }}
       testID={testID}
       hitSlop={6}
       style={[
@@ -166,13 +210,28 @@ export function ControlButton({
           width: dim,
           height: dim,
           borderRadius: theme.key === 'classic' ? theme.radius.md : dim / 2,
-          backgroundColor: big ? c.primary : c.surface,
-          borderColor: big ? c.primaryPressed : theme.key === 'classic' ? c.borderStrong : c.border,
+          backgroundColor: big || selected ? c.primary : c.surface,
+          borderColor:
+            big || selected
+              ? c.primaryPressed
+              : theme.key === 'classic'
+                ? c.borderStrong
+                : c.border,
           borderWidth: big ? 0 : theme.borderWidth,
           opacity: disabled ? 0.4 : 1,
         },
       ]}>
-      <Icon name={icon} size={big ? 34 : 22} color={big ? c.onPrimary : c.text} />
+      {glyph ? (
+        <Text
+          variant="label"
+          weight="bold"
+          color={selected ? c.onPrimary : c.textMuted}
+          maxFontSizeMultiplier={1.2}>
+          {glyph}
+        </Text>
+      ) : icon ? (
+        <Icon name={icon} size={big ? 34 : 22} color={big || selected ? c.onPrimary : c.text} />
+      ) : null}
     </PressableScale>
   );
 }
@@ -180,6 +239,7 @@ export function ControlButton({
 const styles = StyleSheet.create({
   frame: { width: '100%', aspectRatio: 16 / 9, overflow: 'hidden' },
   fallback: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  subtitles: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   segments: { flex: 1, flexDirection: 'row', gap: 4, alignItems: 'center' },
   segment: { flex: 1, height: 5, borderRadius: 3, overflow: 'hidden' },
   full: { ...StyleSheet.absoluteFill },

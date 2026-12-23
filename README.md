@@ -147,8 +147,10 @@ Once the backend is running and seeded (see the backend README):
 - **Watch & Learn (short videos)**: the **Learn** tab (route `play`) has a **Games | Videos**
   switch, remembered per member on the device. Videos lists the lesson categories ("2 of 5
   watched", locked ones show the same paid-plan note as locked game categories); a lesson plays
-  full screen like a video (picture with a slow pan/zoom, caption, narration, auto-advance;
-  play/pause, previous/next scene, watch from the start, captions on/off), then asks its
+  full screen like a video (picture with a slow pan/zoom, narration, auto-advance, subtitles
+  drawn over the bottom of the picture in white Andika with a dark outline; play/pause,
+  previous/next scene, watch from the start, a **CC** button that turns subtitles on/off,
+  remembered per member, on by default), then asks its
   questions ("Let's see what you remember!") and shows the score (points on the first completion
   only, later runs are practice). Home shows **Today's video**; a member's page (admins) and
   Profile (the member themself) list **Videos watched**. While a lesson plays the screen stays
@@ -156,7 +158,7 @@ Once the backend is running and seeded (see the backend README):
   Screens without a backend: `http://localhost:8081/dev/lessons` — query `view` (videos |
   category | player | quiz | locked | home | history), `lesson` (9001 | 9002 | 9003), `world`,
   `scheme`, `scale`, `motion=off`, `lang`, `fail=1` (scene 2's picture fails: the caption shows on
-  a plain background). Local SVG pictures, no narration (captions timed by `duration_ms`).
+  a plain background when subtitles are on, a small placeholder when off). Local SVG pictures, no narration (captions timed by `duration_ms`).
 
 Each sign-in adds a device to the member's list (Profile → **My devices**); sign out the ones
 you don't need.

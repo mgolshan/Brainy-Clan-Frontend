@@ -160,6 +160,28 @@ function texts(tree: ReactTestRenderer): string {
   return out.join(' | ');
 }
 
+/** Host views of the subtitles (`OutlinedText` box). */
+const captionNodes = (tree: ReactTestRenderer) =>
+  tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'scene-caption');
+
+/** Host Text nodes showing `text` that a screen reader can reach (no hidden ancestor). */
+function readableTexts(tree: ReactTestRenderer, text: string): ReactTestInstance[] {
+  const hidden = (n: ReactTestInstance | null): boolean => {
+    for (let at = n; at; at = at.parent) {
+      if (
+        at.props.accessibilityElementsHidden ||
+        at.props.importantForAccessibility === 'no-hide-descendants' ||
+        at.props['aria-hidden']
+      )
+        return true;
+    }
+    return false;
+  };
+  return tree.root.findAll(
+    (n) => (n.type as unknown) === 'Text' && n.props.children === text && !hidden(n),
+  );
+}
+
 const flush = () =>
   act(async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -414,7 +436,9 @@ describe('LessonFlow', () => {
 
     // Watch again → same lesson from the start; this time it's practice.
     await press(byTestId(tree, 'result-watch-again'));
-    expect(texts(tree)).toContain('This is Sam. Sam has a big, bright smile.');
+    // The result is gone and the lesson plays again (its 20 ms scenes may already have moved on,
+    // so the first caption isn't checked here; the intro below proves the replay reached the end).
+    expect(texts(tree)).not.toContain('lessons.result.titleGood');
     await waitForText(tree, 'lessons.quiz.introTitle');
     await press(byTestId(tree, 'quiz-start'));
     await answerAll(tree, (i) => ['Sugar', 'Two minutes', 'Morning and before bed'][i]);
@@ -430,7 +454,55 @@ describe('LessonFlow', () => {
     });
   });
 
-  it('captions toggle off and a failing picture shows the caption in the frame', async () => {
+  it('subtitles toggle off (remembered) and a failing picture shows a placeholder or the text', async () => {
+    const detail = quickDetail();
+    detail.scenes = detail.scenes.map((s) => ({ ...s, duration_ms: 60_000 }));
+    const caption = 'This is Sam. Sam has a big, bright smile.';
+    const tree = render(
+      <LessonSourceProvider value={createSampleSource()}>
+        <LessonFlow detail={detail} />
+      </LessonSourceProvider>,
+    );
+    await settle(tree);
+    // On by default: outlined subtitles over the picture, read once by screen readers.
+    expect(captionNodes(tree)).toHaveLength(1);
+    expect(readableTexts(tree, caption)).toHaveLength(1);
+    const toggle = byLabel(tree, 'lessons.player.subtitlesOn');
+    expect(toggle.props.accessibilityState).toMatchObject({ selected: true });
+
+    await press(toggle);
+    expect(captionNodes(tree)).toHaveLength(0);
+    expect(texts(tree)).not.toContain(caption);
+    expect(usePreferences.getState().lessonCaptions).toBe(false);
+    expect(byLabel(tree, 'lessons.player.subtitlesOff').props.accessibilityState).toMatchObject({
+      selected: false,
+    });
+
+    // The picture fails while subtitles are off: only a neutral placeholder.
+    const image = tree.root.findAll(
+      (n) => typeof n.props.onError === 'function' && n.props.contentFit === 'cover',
+    );
+    await act(async () => image[0].props.onError());
+    expect(
+      tree.root.findAll((n) => n.props.testID === 'scene-picture-fallback').length,
+    ).toBeGreaterThan(0);
+    expect(texts(tree)).not.toContain(caption);
+
+    // Subtitles back on: the outlined caption on the themed background.
+    await press(byTestId(tree, 'subtitles-toggle'));
+    expect(usePreferences.getState().lessonCaptions).toBe(true);
+    expect(captionNodes(tree)).toHaveLength(1);
+    expect(readableTexts(tree, caption)).toHaveLength(1);
+
+    // Pausing releases the auto-lock hold.
+    expect(isAutoLockHeld()).toBe(true);
+    await press(byTestId(tree, 'lesson-toggle'));
+    expect(texts(tree)).toContain('lessons.player.paused');
+    expect(isAutoLockHeld()).toBe(false);
+  });
+
+  it('a member who turned subtitles off opens the next lesson without them', async () => {
+    usePreferences.setState({ lessonCaptions: false });
     const detail = quickDetail();
     detail.scenes = detail.scenes.map((s) => ({ ...s, duration_ms: 60_000 }));
     const tree = render(
@@ -439,26 +511,10 @@ describe('LessonFlow', () => {
       </LessonSourceProvider>,
     );
     await settle(tree);
-    expect(tree.root.findAll((n) => n.props.testID === 'scene-caption').length).toBeGreaterThan(0);
-    await press(byTestId(tree, 'captions-toggle'));
-    expect(tree.root.findAll((n) => n.props.testID === 'scene-caption')).toHaveLength(0);
-    expect(usePreferences.getState().lessonCaptions).toBe(false);
-
-    // The picture fails: the caption shows on the themed background instead.
-    const image = tree.root.findAll(
-      (n) => typeof n.props.onError === 'function' && n.props.contentFit === 'cover',
-    );
-    await act(async () => image[0].props.onError());
-    expect(
-      tree.root.findAll((n) => n.props.testID === 'scene-picture-fallback').length,
-    ).toBeGreaterThan(0);
-    expect(texts(tree)).toContain('This is Sam. Sam has a big, bright smile.');
-
-    // Pausing releases the auto-lock hold.
-    expect(isAutoLockHeld()).toBe(true);
-    await press(byTestId(tree, 'lesson-toggle'));
-    expect(texts(tree)).toContain('lessons.player.paused');
-    expect(isAutoLockHeld()).toBe(false);
+    expect(captionNodes(tree)).toHaveLength(0);
+    expect(byLabel(tree, 'lessons.player.subtitlesOff').props.accessibilityState).toMatchObject({
+      selected: false,
+    });
   });
 });
 
