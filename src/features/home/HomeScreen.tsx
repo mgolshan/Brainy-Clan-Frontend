@@ -11,6 +11,8 @@ import { FamilyRoundCard } from '@/features/familyRound/components/FamilyRoundCa
 import { GoalCard } from '@/features/goals/components/GoalCard';
 import { pickMainGoal, useGoals } from '@/features/goals/hooks';
 import { homeTextKeys } from '@/features/home/homeText';
+import { useFeaturedLesson } from '@/features/lessons/api';
+import { TodayVideoCard } from '@/features/lessons/components/TodayVideoCard';
 import { useCurrentSession } from '@/features/play/api';
 import { ClassroomSetupCard } from '@/features/onboarding/components/ClassroomSetupCard';
 import { GettingStartedCard } from '@/features/onboarding/components/GettingStartedCard';
@@ -88,6 +90,7 @@ export function HomeScreen() {
   const goals = useGoals();
   const current = useCurrentSession();
   const currentRound = useCurrentRound();
+  const featured = useFeaturedLesson();
   const isAdmin = useIsAdmin();
   const mainGoal = pickMainGoal(goals.data);
   const intent = useSignupIntent((s) => s.intent);
@@ -107,6 +110,7 @@ export function HomeScreen() {
         void goals.refetch();
         void current.refetch();
         void currentRound.refetch();
+        void featured.refetch();
       }}
       refreshing={stats.isRefetching || board.isRefetching}>
       <View style={[styles.row, { gap: theme.spacing.md }]}>
@@ -226,6 +230,9 @@ export function HomeScreen() {
 
       {/* "Family round" (2+ active members) or "Continue the family round". */}
       <FamilyRoundCard />
+
+      {/* "Today's video" (`GET /lessons/featured`); hidden when there is none. */}
+      <TodayVideoCard />
 
       <Button
         title={t('home.playNow')}

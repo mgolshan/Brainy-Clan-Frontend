@@ -36,7 +36,7 @@
   },
   "tabs": {
     "home": "Home",
-    "play": "Play",
+    "learn": "Learn",
     "chat": "Chat",
     "family": "Family",
     "familyClassroom": "Class",
@@ -105,7 +105,8 @@
     "alreadySharedDevice": "This device is already shared.",
     "roundContentUnavailable": "There are no questions for one of the players right now.",
     "roundTurnMismatch": "The round has moved on to another turn.",
-    "roundNotActive": "This round is over."
+    "roundNotActive": "This round is over.",
+    "lessonLocked": "This video comes with every paid plan."
   },
   "update": {
     "title": "Time for an update",
@@ -319,6 +320,8 @@
   },
   "dev": {
     "welcomeTitle": "Welcome card",
+    "lessonsTitle": "Lessons preview",
+    "lessonsSubtitle": "Sample videos on this device, no server needed.",
     "themesTitle": "Theme preview",
     "themesSubtitle": "Developer tool: every base component in every theme.",
     "theme": "Theme",
@@ -2038,7 +2041,7 @@
       "ownerTitle": "Welcome to Brainy Clan!",
       "ownerIntro": "Here's what you can do together.",
       "playTitle": "Play together",
-      "playBody": "Quick games for every age. Every right answer earns points for the family.",
+      "playBody": "Quick games and short videos for every age. Every right answer earns points for the family.",
       "goalsTitle": "Family goals",
       "goalsBody": "Pick a target and a reward, like a pizza night, and reach it together.",
       "chatTitle": "Safe chat",
@@ -2084,9 +2087,9 @@
       "gotIt": "Got it"
     },
     "tips": {
-      "play": "Pick a category to start a quick game. Every right answer earns points for your family.",
-      "playClassroom": "Pick a category to start a quick game. Every right answer earns points for you and your class.",
-      "playKid": "Tap a picture to play! ⭐",
+      "play": "Pick a category to start a quick game, or switch to Videos to watch a short lesson. Every right answer earns points for your family.",
+      "playClassroom": "Pick a category to start a quick game, or switch to Videos to watch a short lesson. Every right answer earns points for you and your class.",
+      "playKid": "Tap a picture to play, or watch a video! ⭐",
       "goals": "Goals turn points into family rewards. Everyone's points count toward the target.",
       "goalsClassroom": "Class goals turn points into a shared reward. Everyone's points count.",
       "goalsKid": "Play to fill the goal bar! 🎯",
@@ -2359,5 +2362,89 @@
       "title": "This question can't be shown",
       "body": "Refresh to continue the round."
     }
+  },
+  "lessons": {
+    "switch": {
+      "label": "Games or videos",
+      "games": "Games",
+      "videos": "Videos"
+    },
+    "title": "Watch & learn",
+    "subtitle": "Short videos, then a few questions.",
+    "noCategories": "No videos yet",
+    "noCategoriesBody": "New videos are on the way. Play a game in the meantime!",
+    "watched_one": "{{count}} of {{total}} watched",
+    "watched_other": "{{count}} of {{total}} watched",
+    "videoCount_one": "{{count}} video",
+    "videoCount_other": "{{count}} videos",
+    "locked": "Paid plan",
+    "lockedTitle": "{{name}} comes with a paid plan",
+    "lockedCategoryHint": "These videos come with every paid plan.",
+    "lockedHint": "This video comes with every paid plan.",
+    "duration": {
+      "minSec": "{{minutes}} min {{seconds}} s",
+      "min": "{{minutes}} min",
+      "sec": "{{seconds}} s"
+    },
+    "questions_one": "{{count}} question",
+    "questions_other": "{{count}} questions",
+    "watchedBadge": "Watched ✓",
+    "bestScore": "Best: {{score}} of {{total}}",
+    "pickVideo": "Pick a video to watch.",
+    "emptyCategory": "No videos here yet",
+    "openA11y": "Watch {{title}}, {{duration}}",
+    "player": {
+      "loading": "Getting your video ready…",
+      "close": "Close the video",
+      "play": "Play",
+      "pause": "Pause",
+      "previous": "Previous scene",
+      "next": "Next scene",
+      "replay": "Watch from the start",
+      "captionsHide": "Hide captions",
+      "captionsShow": "Show captions",
+      "sceneOf": "{{current}} / {{total}}",
+      "sceneA11y": "Scene {{current}} of {{total}}",
+      "paused": "Paused",
+      "noScenes": "This video can't be shown right now",
+      "noScenesBody": "Try again in a little while."
+    },
+    "quiz": {
+      "introTitle": "Let's see what you remember!",
+      "introBody_one": "{{count}} question about the video.",
+      "introBody_other": "{{count}} questions about the video.",
+      "start": "Start the questions",
+      "watchAgain": "Watch it again first",
+      "starting": "Getting your questions ready…",
+      "progress": "Question {{current}} of {{total}}",
+      "next": "Next question",
+      "seeResult": "See my result",
+      "close": "Leave the questions",
+      "noQuestions": "That's the whole video. Well done!"
+    },
+    "result": {
+      "titleGreat": "Perfect score!",
+      "titleGood": "Nice work!",
+      "titleTry": "Good try!",
+      "score": "{{correct}} of {{total}}",
+      "scoreA11y": "{{correct}} right answers out of {{total}}",
+      "points_one": "+{{count}} point",
+      "points_other": "+{{count}} points",
+      "practice": "Practice round — no points this time",
+      "none": "No points this time",
+      "watchAgain": "Watch again",
+      "moreVideos": "More videos",
+      "back": "Back to Learn"
+    },
+    "today": {
+      "title": "Today's video",
+      "watch": "Watch now",
+      "a11y": "Today's video: {{title}}, {{duration}}"
+    }
+  },
+  "lessonHistory": {
+    "title": "Videos watched",
+    "empty": "No videos watched yet.",
+    "best": "Best score: {{score}} of {{total}}"
   }
 }

@@ -65,6 +65,8 @@ export type ApiErrorCode =
   | 'round_content_unavailable'
   | 'round_turn_mismatch'
   | 'round_not_active'
+  // Lessons ("Watch & Learn", contract 2026-12-22)
+  | 'lesson_locked'
   | 'not_found';
 
 /** Error body: `errors` only on 422. */
@@ -324,6 +326,12 @@ export interface Policy {
    * allowed turns per player. Optional until every backend serves it.
    */
   family_round?: FamilyRoundPolicy;
+  /**
+   * Lessons (contract 2026-12-22): open lesson categories and lessons per category on this tier;
+   * `null` = no limit. Optional until every backend serves it. The app only renders `is_locked`
+   * from the API; it never applies these numbers itself.
+   */
+  lessons?: { max_categories: number | null; max_lessons_per_category: number | null };
 }
 
 /** Policy `family_round`. */
@@ -755,7 +763,8 @@ export type SessionStatus = 'active' | 'redemption' | 'failed' | 'completed' | '
  * `normal` game, or the FTUE `warmup` (API.md "Warm-up game (FTUE, 2026-12-12)"): a couple of
  * easy multiple-choice items that completes after the last answer, right or wrong.
  */
-export type SessionMode = 'normal' | 'warmup' | 'family_round';
+/** `play` / `lesson` from the lessons contract (2026-12-22); older servers send `normal`. */
+export type SessionMode = 'normal' | 'play' | 'warmup' | 'family_round' | 'lesson';
 
 export interface PlaySession {
   id: number;
@@ -1755,4 +1764,90 @@ export interface RoundAnswerResult {
   explanation: string | null;
   points_awarded: number;
   round: Round;
+}
+
+// ---------------------------------------------------------------------------
+// Lessons ("Watch & Learn", contract 2026-12-22)
+// ---------------------------------------------------------------------------
+
+/** Lesson category icon keys; unknown keys get a generic icon. */
+export type LessonIcon =
+  'heart' | 'paw' | 'flask' | 'rocket' | 'shield' | 'coins' | 'gear' | 'leaf' | 'globe' | 'book';
+
+export interface LessonCategory {
+  id: number;
+  slug: string;
+  name: string;
+  icon: LessonIcon | (string & {}) | null;
+  sort: number;
+  /** Lessons the member can see, locked ones included. */
+  lesson_count: number;
+  /** Of those, completed at least once. */
+  completed_count: number;
+  /** The tier's `lessons.max_categories` is reached: every lesson in it is locked. */
+  is_locked: boolean;
+}
+
+/** Lesson list item. */
+export interface Lesson {
+  id: number;
+  slug: string;
+  category_id: number;
+  title: string;
+  summary: string | null;
+  duration_seconds: number;
+  /** Absolute CDN URL, or `null` when the lesson has no picture at all. */
+  thumbnail_url: string | null;
+  question_count: number;
+  is_locked: boolean;
+  completed: boolean;
+  /** Most correct answers in one completed run; `null` before the first completion. */
+  best_score: number | null;
+}
+
+export type SceneMotion = 'zoom_in' | 'zoom_out' | 'pan_left' | 'pan_right' | 'still';
+
+export interface LessonScene {
+  position: number;
+  image_url: string | null;
+  image_alt: string | null;
+  caption: string;
+  /** `null`: no narration yet (the caption shows for `duration_ms`). */
+  audio_url: string | null;
+  duration_ms: number;
+  motion: SceneMotion;
+}
+
+/** `GET /lessons/{lesson}` (`scenes` only for an unlocked lesson). */
+export interface LessonDetail {
+  lesson: Lesson;
+  scenes: LessonScene[];
+}
+
+/** A lesson's questions as a play session (`POST /lessons/{lesson}/start`). */
+export interface LessonSession extends Omit<PlaySession, 'blunder_cap'> {
+  /** `null` for lesson sessions (no blunder cap). */
+  blunder_cap: number | null;
+  mode?: SessionMode;
+  lesson_id?: number | null;
+  /** A later run of a completed lesson: no points. */
+  practice?: boolean;
+}
+
+export interface LessonSessionPayload {
+  session: LessonSession;
+  items: SessionItem[];
+}
+
+/** `POST /play/sessions/{session}/answers` for a lesson session. */
+export interface LessonAnswerResult extends Omit<AnswerResult, 'session'> {
+  session: LessonSession;
+}
+
+/** `GET /family/members/{member}/lessons` entry. */
+export interface MemberLessonEntry {
+  lesson: Lesson;
+  completed_at: string;
+  best_score: number;
+  question_count: number;
 }

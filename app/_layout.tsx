@@ -265,6 +265,14 @@ function RootNavigator() {
               <Stack.Screen name="family-round/index" />
               <Stack.Screen name="family-round/[round]" options={{ gestureEnabled: false }} />
               <Stack.Screen name="category/[id]" />
+              <Stack.Screen name="lessons/[id]" />
+              <Stack.Screen
+                name="lesson/[id]"
+                options={{
+                  gestureEnabled: false,
+                  animation: theme.reducedMotion ? 'none' : 'fade',
+                }}
+              />
               <Stack.Screen name="member/[id]" />
               <Stack.Screen name="invite" options={{ presentation: 'modal' }} />
               <Stack.Screen name="sign-in-code/[id]" options={{ presentation: 'modal' }} />
@@ -294,6 +302,7 @@ function RootNavigator() {
               <Stack.Screen name="dev/shared" />
               <Stack.Screen name="dev/round" />
               <Stack.Screen name="dev/welcome" />
+              <Stack.Screen name="dev/lessons" />
             </Stack.Protected>
           </Stack>
         </View>

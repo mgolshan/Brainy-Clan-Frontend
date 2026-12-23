@@ -67,6 +67,18 @@ export const queryKeys = {
   currentRound: ['family-rounds', 'current'] as const,
   /** `GET /family-rounds/{round}` (only the member who started it). */
   familyRound: (id: number) => ['family-rounds', id] as const,
+  /** Lessons ("Watch & Learn"): everything under one root, refreshed together after a run. */
+  lessonsRoot: ['lessons'] as const,
+  /** `GET /lesson-categories` */
+  lessonCategories: ['lessons', 'categories'] as const,
+  /** `GET /lesson-categories/{category}/lessons` */
+  categoryLessons: (categoryId: number) => ['lessons', 'category', categoryId] as const,
+  /** `GET /lessons/featured` ("Today's video" on Home). */
+  featuredLesson: ['lessons', 'featured'] as const,
+  /** `GET /lessons/{lesson}` (with scenes). */
+  lesson: (id: number) => ['lessons', 'detail', id] as const,
+  /** `GET /family/members/{member}/lessons` ("Videos watched"). */
+  memberLessons: (memberId: number) => ['family', 'members', memberId, 'lessons'] as const,
   /** Store data (RevenueCat), not our API: offering packages with store prices. */
   paywallPackages: (appUserId: string, tier: string) =>
     ['revenuecat', 'packages', appUserId, tier] as const,

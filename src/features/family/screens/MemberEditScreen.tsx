@@ -10,6 +10,7 @@ import { MemberChatSwitch } from '@/features/family/components/MemberChatSwitch'
 import { MemberEmailLogin } from '@/features/family/components/MemberEmailLogin';
 import { MemberRoleSwitch } from '@/features/family/components/MemberRoleSwitch';
 import { useFamily, useRemoveMember, useUpdateMember } from '@/features/family/hooks';
+import { LessonHistory } from '@/features/lessons/components/LessonHistory';
 import { AccessibilityEditor } from '@/features/profile/AccessibilityEditor';
 import { AvatarPicker } from '@/features/profile/AvatarPicker';
 import { MemberPinSection } from '@/features/sharedDevice/components/MemberPinSection';
@@ -167,6 +168,8 @@ function Editor({ member, ownerUserId }: { member: Member; ownerUserId: number }
         isSelf={member.id === me?.member?.id}
       />
       <DevicesList memberId={member.id} />
+
+      <LessonHistory memberId={member.id} />
 
       <MemberRoleSwitch member={member} isOwner={isOwner} isSelf={member.id === me?.member?.id} />
 

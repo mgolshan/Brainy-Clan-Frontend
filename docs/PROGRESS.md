@@ -30,6 +30,7 @@ Milestones are defined in `docs/PLAN.md`.
 | FTUE warm-up game (app)           | Built 2026-12-12; verified on web against the live backend 2026-12-21 (see log)                                                                                     | Checklist "first game" starts a 2-question warm-up, quick header intro, short finish; falls back to the category picker                                                                        |
 | Shared devices and PINs (app)     | Built 2026-12-12; family device + PINs verified on web against the live backend 2026-12-21 (see log)                                                                | "Who's playing?" picker, PIN pad, full switch with state reset, auto-lock, Family/Class device on Profile + Family tab, My PIN, member PIN tools                                               |
 | Family round (app)                | Built 2026-12-13; verified on web against the live backend 2026-12-21 (see log)                                                                                     | "Pass the tablet": Home/Play card + Continue, setup (players in tap order, 3/5 turns, Mix/topic, PINs per rule), pass screen, turns in each player's world, scoreboard                         |
+| Watch & Learn lessons (app)       | Built 2026-12-22 (checks green; typed against the lessons contract, backend built in parallel; seen on web with `/dev/lessons`)                                     | Learn tab (Games \| Videos), lesson categories + lessons, full-screen player (pan/zoom, captions, narration, auto-advance), questions + result, Today's video, Videos watched                  |
 
 ## Next up
 
@@ -547,6 +548,62 @@ themes (light/dark).
   splash (blue `#1D6FD8`, dark `#10233F`). `npx expo-doctor` 21/21; `npx expo config --type public`.
 
 ## Log
+
+### 2026-12-22 Watch & Learn: short illustrated lessons (app)
+
+- **What:** API.md "Lessons" (contract 2026-12-22). The **Play** tab is now **Learn** (fr
+  « Apprendre », route still `play` so links and pushes keep working) with a **Games | Videos**
+  switch on top, remembered per member on the device (`preferences.learnViews`). Games is the
+  category screen unchanged. Code: `src/features/lessons/` (`api.ts`, `model.ts`, `clock.ts`,
+  `narration.ts`, `useLessonPlayer.ts`, `useLessonQuiz.ts`, `components/`, `screens/`), routes
+  `app/lessons/[id].tsx` (category) and `app/lesson/[id].tsx` (player), dev `app/dev/lessons.tsx`.
+- **Videos:** lesson categories grid (icon, name, "2 of 5 watched" with pips); a locked category or
+  lesson shows the same neutral paid-plan note as locked game categories (same for admins and
+  kids; no purchase on the player screens). Category screen: lesson cards (16:9 thumbnail with a
+  themed placeholder, duration "1 min 35 s", "Watched ✓" + best score, or lock).
+- **Player** (full screen): picture with a slow pan/zoom from `motion` (Reanimated, driven by one
+  shared progress value that freezes on pause; `still` with reduced motion), caption below (over
+  the picture on short landscape windows), captions on/off (`preferences.lessonCaptions`),
+  narration with expo-audio (one player per lesson, source replaced per scene), auto-advance on
+  clip end; scenes without a clip, a clip that errors or never starts (5 s) use `duration_ms`
+  (the rest of it after a failure); a clip that never reports its end moves on after
+  `duration_ms + 6 s`. Controls: play/pause, previous/next scene, watch from the start, close; a
+  thin progress bar with one segment per scene. Next scene's picture (`Image.prefetch`) and clip
+  (`preload`) are prefetched. A picture that fails shows its caption on a themed background. Stops
+  after the last scene (never into another lesson), then "Let's see what you remember!".
+- **Keep awake + auto-lock:** while a lesson _plays_ the screen stays awake (`expo-keep-awake`,
+  now a direct dependency) and the shared-device auto-lock is held (`holdAutoLock`; watching has
+  no touches). Pause, the last scene ending, the app going to the background (it pauses the
+  lesson) or leaving the screen release both; the release counts as activity, so the normal idle
+  time then runs from that moment. Questions behave like games (answers hold the lock briefly).
+- **Questions:** `POST /lessons/{id}/start`, answered with the normal answer endpoint, rendered
+  with the registry's multiple-choice component and `FeedbackPanel`. Result: "2 of 3", "+2 points"
+  or "Practice round — no points this time" (`session.practice`), "No points this time" for a
+  first run with none right; "Watch again", "More videos", "Back to Learn". 403 `lesson_locked`
+  (detail or start) shows the lesson with the paid-plan note. A finished run refreshes the lesson
+  lists, "Today's video" and "Videos watched"; awarded points refresh stats, leaderboard, goals
+  and worlds like a game.
+- **Home:** "Today's video" card (`GET /lessons/featured`, hidden when null, a 404 or locked)
+  between the family round card and "Play now". **Family:** "Videos watched"
+  (`GET /family/members/{member}/lessons`, empty state, hidden on a 404) on the member page
+  (admins) and in Profile (the member themself).
+- **Copy:** onboarding tips and the owner welcome mention videos; strings under `lessons.*` (player
+  screens, "tu" — added to the register test) and `lessonHistory.*` (no "tu");
+  `errors.lessonLocked`.
+- **Dev preview** `/dev/lessons` (guarded by `__DEV__` like the others): three sample lessons with
+  inline SVG pictures, no network, questions scored locally (second run = practice). Query `view`
+  (videos | category | player | quiz | locked | home | history), `lesson`, `world`, `scheme`,
+  `scale`, `motion=off`, `lang`, `fail=1`.
+- **Tests:** `src/features/lessons/__tests__/` — parsing, locking, durations, motion, player
+  reducer, `SceneClock`, the player hook with a fake narration and fake timers (auto-advance,
+  clip end, clip error/never starting/never ending, pause keeping the time left, keep awake and
+  auto-lock hold/release incl. background and unmount), screens (Learn switch per member, locked
+  category note, full watch → questions → points → practice run, captions toggle, picture
+  failure, reduced motion → still, 403 on detail and start, Today's video, Videos watched).
+- **Not verified:** real narration clips (no clip in the fixtures; the expo-audio path is covered
+  with a fake player only), the pan/zoom animation in a real browser session (headless Edge
+  screenshots don't tick Reanimated animations reliably), and everything against the live backend
+  (built in parallel).
 
 ### 2026-12-22 Boot welcome card (app)
 

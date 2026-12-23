@@ -36,7 +36,7 @@
   },
   "tabs": {
     "home": "Accueil",
-    "play": "Jouer",
+    "learn": "Apprendre",
     "chat": "Messages",
     "family": "Famille",
     "familyClassroom": "Classe",
@@ -105,7 +105,8 @@
     "alreadySharedDevice": "Cet appareil est déjà partagé.",
     "roundContentUnavailable": "Il n’y a pas de questions pour l’un des joueurs pour l’instant.",
     "roundTurnMismatch": "La partie est passée à un autre tour.",
-    "roundNotActive": "Cette partie est terminée."
+    "roundNotActive": "Cette partie est terminée.",
+    "lessonLocked": "Cette vidéo fait partie de tous les forfaits payants."
   },
   "update": {
     "title": "C'est l'heure de la mise à jour",
@@ -337,6 +338,8 @@
   },
   "dev": {
     "welcomeTitle": "Carte d’accueil",
+    "lessonsTitle": "Aperçu des leçons",
+    "lessonsSubtitle": "Des vidéos d’exemple sur cet appareil, sans serveur.",
     "themesTitle": "Aperçu des thèmes",
     "themesSubtitle": "Outil de développement : chaque composant de base dans chaque thème.",
     "theme": "Thème",
@@ -2122,7 +2125,7 @@
       "ownerTitle": "Bienvenue dans Brainy Clan !",
       "ownerIntro": "Voici ce que vous pouvez faire ensemble.",
       "playTitle": "Jouer ensemble",
-      "playBody": "Des jeux rapides pour tous les âges. Chaque bonne réponse rapporte des points à la famille.",
+      "playBody": "Des jeux rapides et de courtes vidéos pour tous les âges. Chaque bonne réponse rapporte des points à la famille.",
       "goalsTitle": "Objectifs de famille",
       "goalsBody": "Un but et une récompense, comme une soirée pizza, à atteindre ensemble.",
       "chatTitle": "Discussion sécurisée",
@@ -2168,9 +2171,9 @@
       "gotIt": "J'ai compris"
     },
     "tips": {
-      "play": "Choisis une catégorie pour lancer une partie rapide. Chaque bonne réponse rapporte des points à ta famille.",
-      "playClassroom": "Choisis une catégorie pour lancer une partie rapide. Chaque bonne réponse rapporte des points à toi et à ta classe.",
-      "playKid": "Touche une image pour jouer ! ⭐",
+      "play": "Choisis une catégorie pour lancer une partie rapide, ou passe à Vidéos pour regarder une courte leçon. Chaque bonne réponse rapporte des points à ta famille.",
+      "playClassroom": "Choisis une catégorie pour lancer une partie rapide, ou passe à Vidéos pour regarder une courte leçon. Chaque bonne réponse rapporte des points à toi et à ta classe.",
+      "playKid": "Touche une image pour jouer, ou regarde une vidéo ! ⭐",
       "goals": "Les objectifs transforment les points en récompenses pour la famille. Les points de chacun comptent.",
       "goalsClassroom": "Les objectifs de classe transforment les points en récompense partagée. Les points de chacun comptent.",
       "goalsKid": "Joue pour remplir la barre de l'objectif ! 🎯",
@@ -2453,5 +2456,94 @@
       "title": "Cette question ne peut pas s’afficher",
       "body": "Actualise pour continuer la partie."
     }
+  },
+  "lessons": {
+    "switch": {
+      "label": "Jeux ou vidéos",
+      "games": "Jeux",
+      "videos": "Vidéos"
+    },
+    "title": "Regarde et apprends",
+    "subtitle": "De courtes vidéos, puis quelques questions.",
+    "noCategories": "Pas encore de vidéos",
+    "noCategoriesBody": "De nouvelles vidéos s'en viennent. Joue à un jeu en attendant !",
+    "watched_one": "{{count}} sur {{total}} regardée",
+    "watched_many": "{{count}} sur {{total}} regardées",
+    "watched_other": "{{count}} sur {{total}} regardées",
+    "videoCount_one": "{{count}} vidéo",
+    "videoCount_many": "{{count}} vidéos",
+    "videoCount_other": "{{count}} vidéos",
+    "locked": "Forfait payant",
+    "lockedTitle": "{{name}} fait partie des forfaits payants",
+    "lockedCategoryHint": "Ces vidéos font partie de tous les forfaits payants.",
+    "lockedHint": "Cette vidéo fait partie de tous les forfaits payants.",
+    "duration": {
+      "minSec": "{{minutes}} min {{seconds}} s",
+      "min": "{{minutes}} min",
+      "sec": "{{seconds}} s"
+    },
+    "questions_one": "{{count}} question",
+    "questions_many": "{{count}} questions",
+    "questions_other": "{{count}} questions",
+    "watchedBadge": "Regardée ✓",
+    "bestScore": "Meilleur : {{score}} sur {{total}}",
+    "pickVideo": "Choisis une vidéo à regarder.",
+    "emptyCategory": "Pas encore de vidéos ici",
+    "openA11y": "Regarder {{title}}, {{duration}}",
+    "player": {
+      "loading": "Préparation de ta vidéo…",
+      "close": "Fermer la vidéo",
+      "play": "Lecture",
+      "pause": "Pause",
+      "previous": "Scène précédente",
+      "next": "Scène suivante",
+      "replay": "Regarder depuis le début",
+      "captionsHide": "Masquer les sous-titres",
+      "captionsShow": "Afficher les sous-titres",
+      "sceneOf": "{{current}} / {{total}}",
+      "sceneA11y": "Scène {{current}} sur {{total}}",
+      "paused": "En pause",
+      "noScenes": "Cette vidéo ne peut pas s'afficher pour le moment",
+      "noScenesBody": "Réessaie dans un petit moment."
+    },
+    "quiz": {
+      "introTitle": "Voyons ce que tu as retenu !",
+      "introBody_one": "{{count}} question sur la vidéo.",
+      "introBody_many": "{{count}} questions sur la vidéo.",
+      "introBody_other": "{{count}} questions sur la vidéo.",
+      "start": "Commencer les questions",
+      "watchAgain": "La revoir d'abord",
+      "starting": "Préparation de tes questions…",
+      "progress": "Question {{current}} sur {{total}}",
+      "next": "Question suivante",
+      "seeResult": "Voir mon résultat",
+      "close": "Quitter les questions",
+      "noQuestions": "C'est la fin de la vidéo. Bravo !"
+    },
+    "result": {
+      "titleGreat": "Score parfait !",
+      "titleGood": "Beau travail !",
+      "titleTry": "Bel essai !",
+      "score": "{{correct}} sur {{total}}",
+      "scoreA11y": "{{correct}} bonnes réponses sur {{total}}",
+      "points_one": "+{{count}} point",
+      "points_many": "+{{count}} points",
+      "points_other": "+{{count}} points",
+      "practice": "Ronde d'entraînement — pas de points cette fois",
+      "none": "Pas de points cette fois",
+      "watchAgain": "Regarder encore",
+      "moreVideos": "Plus de vidéos",
+      "back": "Retour à Apprendre"
+    },
+    "today": {
+      "title": "La vidéo du jour",
+      "watch": "Regarder",
+      "a11y": "La vidéo du jour : {{title}}, {{duration}}"
+    }
+  },
+  "lessonHistory": {
+    "title": "Vidéos regardées",
+    "empty": "Aucune vidéo regardée pour le moment.",
+    "best": "Meilleur score : {{score}} sur {{total}}"
   }
 }

@@ -58,6 +58,8 @@ export function errorMessage(error: unknown, t: TFunction): string {
       return t('errors.worldLocked');
     case 'family_owner_cannot_leave':
       return t('errors.familyOwnerCannotLeave');
+    case 'lesson_locked':
+      return t('errors.lessonLocked');
     case 'not_found':
       return t('errors.notFound');
     case 'rate_limited':

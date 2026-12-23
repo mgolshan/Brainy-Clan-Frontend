@@ -70,8 +70,9 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="play"
           options={{
-            title: t('tabs.play'),
-            tabBarIcon: tabIcon('game-controller', 'game-controller-outline'),
+            // "Learn" (games and videos); the route stays `play` so links and pushes keep working.
+            title: t('tabs.learn'),
+            tabBarIcon: tabIcon('school', 'school-outline'),
           }}
         />
         <Tabs.Screen

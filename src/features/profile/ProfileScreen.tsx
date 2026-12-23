@@ -12,6 +12,7 @@ import { SignInMethods } from '@/features/auth/social/SignInMethods';
 import { DevicesList } from '@/features/family/components/DevicesList';
 import { openHelp } from '@/features/help/HelpLink';
 import { openLegalPage } from '@/features/legal/hooks';
+import { LessonHistory } from '@/features/lessons/components/LessonHistory';
 import { PrivacySection } from '@/features/legal/PrivacySection';
 import { useNotificationPreferences } from '@/features/notifications/hooks';
 import { RestoreChecklistRow } from '@/features/onboarding/components/RestoreChecklistRow';
@@ -171,6 +172,9 @@ export function ProfileScreen() {
           </Card>
         </>
       ) : null}
+
+      {/* The member's own "Videos watched". */}
+      <LessonHistory memberId={member?.id} />
 
       <SectionHeader title={t('profile.appearance')} />
       <Card padding="lg" style={{ gap: 14 }}>

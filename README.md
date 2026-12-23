@@ -144,6 +144,19 @@ Once the backend is running and seeded (see the backend README):
 - **Family round (pass the tablet)**: as Mom, Home → **Family round** → tap 2–6 players in turn
   order → **Start the round**. Adults (and children with a PIN when a non-parent starts) type their
   PIN once; Dad needs a PIN first. Screens without a backend: `http://localhost:8081/dev/round`.
+- **Watch & Learn (short videos)**: the **Learn** tab (route `play`) has a **Games | Videos**
+  switch, remembered per member on the device. Videos lists the lesson categories ("2 of 5
+  watched", locked ones show the same paid-plan note as locked game categories); a lesson plays
+  full screen like a video (picture with a slow pan/zoom, caption, narration, auto-advance;
+  play/pause, previous/next scene, watch from the start, captions on/off), then asks its
+  questions ("Let's see what you remember!") and shows the score (points on the first completion
+  only, later runs are practice). Home shows **Today's video**; a member's page (admins) and
+  Profile (the member themself) list **Videos watched**. While a lesson plays the screen stays
+  awake and a family device does not auto-lock; pausing or leaving restarts the idle clock.
+  Screens without a backend: `http://localhost:8081/dev/lessons` — query `view` (videos |
+  category | player | quiz | locked | home | history), `lesson` (9001 | 9002 | 9003), `world`,
+  `scheme`, `scale`, `motion=off`, `lang`, `fail=1` (scene 2's picture fails: the caption shows on
+  a plain background). Local SVG pictures, no narration (captions timed by `duration_ms`).
 
 Each sign-in adds a device to the member's list (Profile → **My devices**); sign out the ones
 you don't need.
@@ -793,17 +806,19 @@ app/                       Expo Router routes (thin: they render feature screens
   _layout.tsx              providers, fonts, auth-guard routing (Stack.Protected)
   (auth)/                  welcome, login, register, join, code (sign-in code entry)
   (onboarding)/            create-family
-  (tabs)/                  Home, Play, Family, Profile
+  (tabs)/                  Home, Learn (route `play`: Games | Videos), Chat, Family, Profile
   play/[session].tsx       the play screen
   category/[id].tsx        category drill-down
+  lessons/[id].tsx         a lesson category (Watch & Learn)
+  lesson/[id].tsx          the lesson player, its questions and the result
   member/[id].tsx, invite.tsx   admin: edit member, create invite
   sign-in-code/[id].tsx    admin: sign-in code for a member
   goals/                   goals list, detail ([id]), new-goal wizard
   oauth-callback.tsx       web redirect target for Google/Facebook
-  dev/themes.tsx           dev-only theme preview
+  dev/themes.tsx           dev-only theme preview (also dev/lessons, dev/round, dev/welcome, …)
 src/
   api/                     client.ts (ApiError + codes), types.ts (from API.md), queryKeys, queryClient
-  features/                app, auth (+ social), family, profile, home, play (session logic, answer queue), goals, dev
+  features/                app, auth (+ social), family, profile, home, play (session logic, answer queue), lessons, goals, dev
   challenges/              registry.ts + MultipleChoice, WisdomCard, MathSprint, sudoku/, words/
   ui/                      ThemeProvider/useTheme, themes/ (one file per theme), components/
   store/                   zustand: session token (SecureStore), preferences, app status

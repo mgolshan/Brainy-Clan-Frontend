@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -118,8 +118,11 @@ function StatusLines({
   );
 }
 
-/** Play tab: the category tree visible to the member (`GET /categories`). */
-export function CategoriesScreen() {
+/**
+ * Games side of the Learn tab: the category tree visible to the member (`GET /categories`).
+ * `header` (the "Games | Videos" switch) sits above everything else.
+ */
+export function CategoriesScreen({ header }: { header?: ReactNode } = {}) {
   const { t } = useTranslation();
   const categories = useCategories();
   const current = useCurrentSession();
@@ -137,6 +140,7 @@ export function CategoriesScreen() {
         void currentRound.refetch();
       }}
       refreshing={categories.isRefetching}>
+      {header}
       <CoachMark tip="tip_play" />
       <ResumeGameCard />
       <FamilyRoundCard />
