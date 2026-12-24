@@ -66,7 +66,7 @@ export function LessonCategoryGrid({
   );
 }
 
-/** Videos side of the Learn tab (`GET /lesson-categories`). */
+/** Videos side of the Explore tab (`GET /lesson-categories`). */
 export function VideosScreen({
   header,
   onOpen,
@@ -114,7 +114,7 @@ export function VideosScreen({
 }
 
 /**
- * The Learn tab (route `play`): "Games | Videos" switch on top, remembered per member on this
+ * The Explore tab (route `play`): "Games | Videos" switch on top, remembered per member on this
  * device. Games is today's category screen unchanged.
  */
 export function LearnScreen() {

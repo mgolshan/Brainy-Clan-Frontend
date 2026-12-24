@@ -14,7 +14,7 @@ const OPTIONS: {
 ];
 
 /**
- * "Games | Videos" at the top of the Learn tab: one track, two equal halves; the chosen half is
+ * "Games | Videos" at the top of the Explore tab: one track, two equal halves; the chosen half is
  * filled with the world's primary colour.
  */
 export function LearnSwitch({

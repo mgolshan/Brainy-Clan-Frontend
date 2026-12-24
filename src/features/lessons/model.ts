@@ -204,6 +204,56 @@ export function fallbackRemainingMs(durationMs: number, elapsedMs: number): numb
   return Math.max(MIN_FALLBACK_MS, durationMs - Math.max(0, elapsedMs));
 }
 
+// --- Pacing: breathing room between scenes -----------------------------------------------------
+//
+// The server's clips are trimmed tight, so the player adds the pauses: a scene appears, stays
+// quiet for the lead-in, the narration (or `duration_ms` without it) plays, then the scene holds
+// before the next one — about a second and a half of quiet between two voices.
+
+/** Quiet time after a scene appears, before its narration starts. */
+export const SCENE_LEAD_IN_MS = 500;
+/** Quiet time after the narration ends, before the next scene (or the questions). */
+export const SCENE_HOLD_MS = 900;
+/** The caption fades in with the voice and out over the last part of the hold. */
+export const CAPTION_FADE_MS = 300;
+/** Cross-fade between two scene pictures (none with reduced motion). */
+export const PICTURE_CROSSFADE_MS = 400;
+
+/**
+ * Where a scene is: `leadIn` (quiet, no caption) → `voice` (narration or `duration_ms`, caption
+ * shown) → `hold` (quiet, caption still shown) → `outro` (caption fading out) → next scene.
+ */
+export type ScenePhase = 'leadIn' | 'voice' | 'hold' | 'outro';
+
+export interface ScenePacing {
+  leadInMs: number;
+  holdMs: number;
+  captionFadeMs: number;
+}
+
+export const DEFAULT_PACING: ScenePacing = {
+  leadInMs: SCENE_LEAD_IN_MS,
+  holdMs: SCENE_HOLD_MS,
+  captionFadeMs: CAPTION_FADE_MS,
+};
+
+/** The hold split in two: quiet with the caption (`hold`), then the caption fading (`outro`). */
+export function holdParts(pacing: ScenePacing): { hold: number; outro: number } {
+  const total = Math.max(0, pacing.holdMs);
+  const outro = Math.min(total, Math.max(0, pacing.captionFadeMs));
+  return { hold: total - outro, outro };
+}
+
+/** Whole time of a scene whose voice part lasts `voiceMs`. */
+export function sceneTotalMs(voiceMs: number, pacing: ScenePacing = DEFAULT_PACING): number {
+  return Math.max(0, pacing.leadInMs) + Math.max(0, voiceMs) + Math.max(0, pacing.holdMs);
+}
+
+/** The caption is on screen while the voice plays and through the hold. */
+export function captionShown(phase: ScenePhase): boolean {
+  return phase === 'voice' || phase === 'hold';
+}
+
 export interface PlayerState {
   /** Scene on screen (0-based). */
   index: number;

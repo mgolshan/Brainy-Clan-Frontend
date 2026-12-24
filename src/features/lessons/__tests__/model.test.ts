@@ -1,7 +1,14 @@
 import { ApiError } from '@/api/client';
 import { SceneClock } from '@/features/lessons/clock';
 import {
+  captionShown,
+  DEFAULT_PACING,
   durationKey,
+  holdParts,
+  PICTURE_CROSSFADE_MS,
+  sceneTotalMs,
+  SCENE_HOLD_MS,
+  SCENE_LEAD_IN_MS,
   effectiveMotion,
   fallbackRemainingMs,
   initialPlayerState,
@@ -299,11 +306,41 @@ describe('result copy', () => {
   });
 });
 
-describe('Learn tab side', () => {
+describe('Explore tab side', () => {
   it('is remembered per member, games by default', () => {
     expect(learnViewFor({}, 4)).toBe('games');
     expect(learnViewFor({ '4': 'videos' }, 4)).toBe('videos');
     expect(learnViewFor({ '4': 'videos' }, 5)).toBe('games');
     expect(learnViewFor({ '4': 'videos' }, undefined)).toBe('games');
+  });
+});
+
+describe('scene pacing', () => {
+  it('about a second and a half of quiet between two voices', () => {
+    expect(SCENE_LEAD_IN_MS + SCENE_HOLD_MS).toBeGreaterThanOrEqual(1_300);
+    expect(SCENE_LEAD_IN_MS + SCENE_HOLD_MS).toBeLessThanOrEqual(1_700);
+    // The picture has finished cross-fading before the voice starts.
+    expect(PICTURE_CROSSFADE_MS).toBeLessThanOrEqual(SCENE_LEAD_IN_MS);
+  });
+
+  it('splits the hold into a quiet part and the caption fade-out', () => {
+    expect(holdParts(DEFAULT_PACING)).toEqual({ hold: 600, outro: 300 });
+    expect(holdParts({ leadInMs: 0, holdMs: 100, captionFadeMs: 300 })).toEqual({
+      hold: 0,
+      outro: 100,
+    });
+    expect(holdParts({ leadInMs: 0, holdMs: -5, captionFadeMs: -1 })).toEqual({
+      hold: 0,
+      outro: 0,
+    });
+  });
+
+  it('a scene lasts lead-in + voice + hold; the caption shows during voice and hold', () => {
+    expect(sceneTotalMs(4000)).toBe(SCENE_LEAD_IN_MS + 4000 + SCENE_HOLD_MS);
+    expect(sceneTotalMs(1000, { leadInMs: 0, holdMs: 0, captionFadeMs: 0 })).toBe(1000);
+    expect(captionShown('leadIn')).toBe(false);
+    expect(captionShown('voice')).toBe(true);
+    expect(captionShown('hold')).toBe(true);
+    expect(captionShown('outro')).toBe(false);
   });
 });

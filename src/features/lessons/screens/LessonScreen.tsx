@@ -17,7 +17,8 @@ import {
   ScenePicture,
   SceneProgress,
 } from '@/features/lessons/components/PlayerParts';
-import { lockedLessonFrom, resultCopy } from '@/features/lessons/model';
+import { lockedLessonFrom, resultCopy, type ScenePacing } from '@/features/lessons/model';
+import { subtitleOutlineFor } from '@/features/lessons/subtitles';
 import type { Narration } from '@/features/lessons/narration';
 import { useLessonPlayer } from '@/features/lessons/useLessonPlayer';
 import { useLessonQuiz } from '@/features/lessons/useLessonQuiz';
@@ -43,7 +44,7 @@ import {
 } from '@/ui';
 
 export interface LessonNav {
-  /** Leave the lesson: back where it was opened from, else the Learn tab. */
+  /** Leave the lesson: back where it was opened from, else the Explore tab. */
   close: () => void;
   /** "More videos": the lesson's category. */
   more: (lesson: Lesson) => void;
@@ -80,25 +81,28 @@ function WatchView({
   color,
   onFinished,
   narration,
+  pacing,
 }: {
   lesson: Lesson;
   scenes: LessonScene[];
   color: string;
   onFinished: () => void;
   narration?: () => Narration;
+  pacing?: Partial<ScenePacing>;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const c = theme.colors;
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const player = useLessonPlayer(scenes, { narration });
+  const player = useLessonPlayer(scenes, { narration, pacing });
+  // One subtitle outline colour for the whole lesson (no flicker between scenes).
+  const outlineColor = subtitleOutlineFor(lesson.id);
   const subtitles = usePreferences((s) => s.lessonCaptions);
   const setSubtitles = usePreferences((s) => s.setLessonCaptions);
   const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
   const { state, scene } = player;
   const nav = useContext(LessonNavContext);
-
   useEffect(() => {
     if (state.finished) onFinished();
   }, [state.finished, onFinished]);
@@ -163,12 +167,14 @@ function WatchView({
         <View style={styles.stage}>
           <View>
             <ScenePicture
-              key={`${state.run}`}
               scene={scene}
+              run={state.run}
               progress={player.progress}
               color={color}
               failed={imageFailed}
               subtitles={subtitles}
+              captionVisible={player.captionVisible}
+              outlineColor={outlineColor}
               onError={(url) => setFailedImages((prev) => new Set(prev).add(url))}
             />
             {!state.playing && !state.finished ? (
@@ -498,11 +504,14 @@ type Stage = 'watch' | 'intro' | 'quiz';
 export function LessonFlow({
   detail,
   narration,
+  pacing,
   startWith = 'watch',
 }: {
   detail: LessonDetail;
   /** Tests: a fake narration player. */
   narration?: () => Narration;
+  /** Tests: shorter pauses between scenes than the defaults. */
+  pacing?: Partial<ScenePacing>;
   /** Dev preview: open straight on the questions. */
   startWith?: 'watch' | 'questions';
 }) {
@@ -533,6 +542,7 @@ export function LessonFlow({
         color={color}
         onFinished={onFinished}
         narration={narration}
+        pacing={pacing}
       />
     );
   }

@@ -1,4 +1,11 @@
-import { estimateLines, SUBTITLE_MAX_LINES, subtitleLayout } from '@/features/lessons/subtitles';
+import {
+  estimateLines,
+  SUBTITLE_MAX_LINES,
+  subtitleLayout,
+  subtitleOutlineFor,
+} from '@/features/lessons/subtitles';
+import { SUBTITLE_FILL, SUBTITLE_OUTLINE_PALETTE } from '@/ui/subtitleColors';
+import { contrastRatio } from '@/ui/themes/contrast';
 
 describe('estimateLines', () => {
   it('wraps words greedily and splits words longer than a line', () => {
@@ -49,5 +56,28 @@ describe('subtitleLayout', () => {
     expect(subtitleLayout(360, 202, short, 3).fontSize).toBe(
       subtitleLayout(360, 202, short, 1.35).fontSize,
     );
+  });
+});
+
+describe('subtitle outline colour', () => {
+  it('every palette colour keeps white letters readable (≥ 7:1, WCAG AAA)', () => {
+    for (const colour of SUBTITLE_OUTLINE_PALETTE) {
+      expect(contrastRatio(SUBTITLE_FILL, colour)).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it('is stable per lesson, from the palette, and differs between neighbouring lessons', () => {
+    for (let id = -3; id < 200; id++) {
+      const colour = subtitleOutlineFor(id);
+      expect(SUBTITLE_OUTLINE_PALETTE).toContain(colour);
+      expect(subtitleOutlineFor(id)).toBe(colour);
+    }
+    // Neighbouring ids never share a colour; across many lessons every colour is used.
+    for (let id = 0; id < 100; id++) {
+      expect(subtitleOutlineFor(id + 1)).not.toBe(subtitleOutlineFor(id));
+    }
+    const used = new Set(Array.from({ length: 64 }, (_, id) => subtitleOutlineFor(id)));
+    expect(used.size).toBe(SUBTITLE_OUTLINE_PALETTE.length);
+    expect(subtitleOutlineFor(Number.NaN)).toBe(SUBTITLE_OUTLINE_PALETTE[0]);
   });
 });

@@ -1,6 +1,8 @@
 import { notifyManager, QueryClientProvider } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { Image } from 'expo-image';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import { ApiError } from '@/api/client';
@@ -237,6 +239,9 @@ async function waitForText(tree: ReactTestRenderer, text: string, timeoutMs = 15
   await settle(tree);
 }
 
+/** Short pauses between scenes, so the real-timer runs below stay quick. */
+const QUICK_PACING = { leadInMs: 10, holdMs: 20, captionFadeMs: 10 };
+
 /** The sample "brushing teeth" lesson with very short scenes. */
 function quickDetail(): LessonDetail {
   const detail = sampleDetail(9001);
@@ -325,10 +330,10 @@ describe('lessons API client', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Learn tab
+// Explore tab
 // ---------------------------------------------------------------------------
 
-describe('Learn tab: Games | Videos', () => {
+describe('Explore tab: Games | Videos', () => {
   it('shows games first, remembers Videos per member', async () => {
     mockGet.mockResolvedValue({ data: [] });
     let tree = render(<LearnScreen />);
@@ -415,7 +420,7 @@ describe('LessonFlow', () => {
     const source = createSampleSource();
     const tree = render(
       <LessonSourceProvider value={source}>
-        <LessonFlow detail={quickDetail()} />
+        <LessonFlow detail={quickDetail()} pacing={QUICK_PACING} />
       </LessonSourceProvider>,
     );
     expect(texts(tree)).toContain('This is Sam. Sam has a big, bright smile.');
@@ -554,6 +559,81 @@ describe('ScenePicture motion', () => {
     expect(animatedStyles(still)[0].props.style[1]).toBeNull();
     expect(animatedStyles(moving)[0].props.style[1]).not.toBeNull();
   });
+
+  /** A ScenePicture whose props the test changes (like the player does). */
+  let setPicture: (next: { run: number; index: number; captionVisible: boolean }) => void;
+  function Driven() {
+    const [p, setP] = useState({ run: 1, index: 0, captionVisible: false });
+    setPicture = setP;
+    const progress = { value: 0, get: () => 0, set: () => undefined } as never;
+    return (
+      <ScenePicture
+        scene={sampleDetail(9001).scenes[p.index]}
+        run={p.run}
+        progress={progress}
+        color="#3366FF"
+        failed={false}
+        captionVisible={p.captionVisible}
+        onError={jest.fn()}
+      />
+    );
+  }
+  const images = (tree: ReactTestRenderer) =>
+    tree.root.findAll((n) => n.type === Image).map((n) => n.instance as unknown);
+  const layer = (tree: ReactTestRenderer, id: string) =>
+    tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id);
+
+  it('keeps the picture mounted through a scene, and cross-fades over it to the next one', () => {
+    const tree = render(<Driven />, false);
+    const [first] = images(tree);
+    expect(images(tree)).toHaveLength(1);
+    // Lead-in → voice → hold → outro: the same picture, never re-mounted or re-faded.
+    for (const captionVisible of [true, true, false]) {
+      act(() => setPicture({ run: 1, index: 0, captionVisible }));
+      expect(images(tree)).toEqual([first]);
+      expect(layer(tree, 'scene-picture-previous')).toHaveLength(0);
+    }
+    // Next scene: the old picture stays (same instance) under the new one.
+    act(() => setPicture({ run: 2, index: 1, captionVisible: false }));
+    const [under, next] = images(tree);
+    expect(under).toBe(first);
+    expect(next).not.toBe(first);
+    expect(layer(tree, 'scene-picture-previous')).toHaveLength(1);
+    expect(layer(tree, 'scene-picture-current')).toHaveLength(1);
+    // Its phases don't re-mount it either.
+    act(() => setPicture({ run: 2, index: 1, captionVisible: true }));
+    expect(images(tree)[1]).toBe(next);
+  });
+
+  it('reduced motion: no cross-fade layer, the picture simply switches', () => {
+    const tree = render(<Driven />, true);
+    act(() => setPicture({ run: 2, index: 1, captionVisible: false }));
+    expect(images(tree)).toHaveLength(1);
+    expect(layer(tree, 'scene-picture-previous')).toHaveLength(0);
+  });
+
+  it('the subtitles use the outline colour given, and stay mounted while hidden', () => {
+    const progress = { value: 0, get: () => 0, set: () => undefined } as never;
+    const tree = render(
+      <ScenePicture
+        scene={scene}
+        progress={progress}
+        color="#3366FF"
+        failed={false}
+        captionVisible={false}
+        outlineColor="#1B2A6B"
+        onError={jest.fn()}
+      />,
+    );
+    expect(captionNodes(tree)).toHaveLength(1);
+    const outline = tree.root.find(
+      (n) => typeof n.type === 'string' && n.props.testID === 'outlined-text-outline',
+    );
+    const colours = outline
+      .findAll((n) => (n.type as unknown) === 'Text')
+      .map((n) => StyleSheet.flatten(n.props.style).color);
+    expect(new Set(colours)).toEqual(new Set(['#1B2A6B']));
+  });
 });
 
 describe('locked lessons', () => {
@@ -579,7 +659,7 @@ describe('locked lessons', () => {
     };
     const tree = render(
       <LessonSourceProvider value={source}>
-        <LessonFlow detail={quickDetail()} />
+        <LessonFlow detail={quickDetail()} pacing={QUICK_PACING} />
       </LessonSourceProvider>,
     );
     await waitForText(tree, 'lessons.quiz.introTitle');

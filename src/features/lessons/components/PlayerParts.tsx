@@ -1,33 +1,62 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PixelRatio, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import type { LessonScene } from '@/api/types';
-import { effectiveMotion, motionFrames } from '@/features/lessons/model';
+import {
+  CAPTION_FADE_MS,
+  effectiveMotion,
+  motionFrames,
+  PICTURE_CROSSFADE_MS,
+} from '@/features/lessons/model';
 import { subtitleLayout } from '@/features/lessons/subtitles';
 import { Icon, OutlinedText, PressableScale, Text, useTheme, withAlpha, type IconName } from '@/ui';
 
 /** Before the frame is measured (first render, tests): a phone-sized picture. */
 const DEFAULT_FRAME_WIDTH = 340;
 
+/** One scene's picture inside the frame (kept mounted for as long as it is on screen). */
+interface Layer {
+  run: number;
+  scene: LessonScene;
+}
+
 /**
  * The scene's picture with a slow pan/zoom (`motion`, `still` with reduced motion) driven by the
- * player's `progress` (0 → 1 over the scene, frozen while paused), and the caption drawn over its
- * bottom as outlined subtitles when `subtitles` is on. A picture that fails to load gives way to
- * a themed background (API.md "Lessons"): the caption in the middle when subtitles are on, a small
- * neutral placeholder when they are off.
+ * player's `progress` (0 → 1 over the whole scene, frozen while paused), and the caption drawn
+ * over its bottom as outlined subtitles when `subtitles` is on. A picture that fails to load gives
+ * way to a themed background (API.md "Lessons"): the caption in the middle when subtitles are on,
+ * a small neutral placeholder when they are off.
+ *
+ * Stays mounted for the whole lesson. Each scene run gets its own picture layer, mounted once
+ * when the scene starts and never re-mounted or re-faded within it (phase changes, play/pause and
+ * the voice starting or ending only re-render). On a scene change the new layer cross-fades in
+ * over the old one, which stays where its motion stopped — and stays visible underneath until the
+ * new picture has loaded. The caption fades in and out with `captionVisible` (opacity only, no
+ * layout change). Reduced motion: no fades, the picture and caption simply switch.
  */
 export function ScenePicture({
   scene,
+  run = 0,
   progress,
   color,
   failed,
   onError,
   subtitles = true,
+  captionVisible = true,
+  outlineColor,
 }: {
   scene: LessonScene;
+  /** The player's run: a new run is a new scene (or the same one restarted). */
+  run?: number;
   progress: SharedValue<number>;
   color: string;
   /** No picture, or it failed to load. */
@@ -35,18 +64,35 @@ export function ScenePicture({
   onError: (url: string) => void;
   /** Show the caption over the picture (member preference). */
   subtitles?: boolean;
+  /** The caption is in its shown part of the scene (it fades in and out with this). */
+  captionVisible?: boolean;
+  /** Subtitle outline colour (one per lesson). */
+  outlineColor?: string;
 }) {
   const theme = useTheme();
+  const reduced = theme.reducedMotion;
   const [width, setWidth] = useState(0);
-  const motion = effectiveMotion(scene.motion, theme.reducedMotion);
-  const frames = motionFrames(motion);
+  const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
 
-  const animated = useAnimatedStyle(() => {
-    const p = Math.min(1, Math.max(0, progress.get()));
-    const scale = frames.from.scale + (frames.to.scale - frames.from.scale) * p;
-    const x = (frames.from.x + (frames.to.x - frames.from.x) * p) * width;
-    return { transform: [{ translateX: x }, { scale }] };
-  });
+  // The layers on screen: the current scene's, and the one before it under the cross-fade.
+  const [layers, setLayers] = useState<Layer[]>(() => [{ run, scene }]);
+  const top = layers[layers.length - 1];
+  let current = layers;
+  if (top.run !== run) {
+    current = [top, { run, scene }];
+    setLayers(current);
+  } else if (top.scene !== scene) {
+    // Same run, new scene object (a refetch): keep the layer, show the new data.
+    current = [...layers.slice(0, -1), { run, scene }];
+    setLayers(current);
+  }
+
+  const captionOpacity = useSharedValue(captionVisible ? 1 : 0);
+  useEffect(() => {
+    const to = captionVisible ? 1 : 0;
+    captionOpacity.set(reduced ? to : withTiming(to, { duration: CAPTION_FADE_MS }));
+  }, [captionVisible, reduced, captionOpacity]);
+  const captionStyle = useAnimatedStyle(() => ({ opacity: captionOpacity.get() }));
 
   const caption = scene.caption?.trim() ?? '';
   const showText = subtitles && caption !== '';
@@ -62,11 +108,18 @@ export function ScenePicture({
       fontSize={sub.fontSize}
       lineHeight={sub.lineHeight}
       outline={sub.outline}
+      outlineColor={outlineColor}
       live
       testID="scene-caption">
       {caption}
     </OutlinedText>
   ) : null;
+
+  const isFailed = (s: LessonScene) => !s.image_url || failedUrls.has(s.image_url);
+  const fail = (url: string) => {
+    setFailedUrls((prev) => new Set(prev).add(url));
+    onError(url);
+  };
 
   const dark = theme.scheme === 'dark';
   return (
@@ -86,38 +139,115 @@ export function ScenePicture({
         <View
           style={[styles.fallback, { paddingHorizontal: sub.padX }]}
           testID="scene-picture-fallback">
-          {subtitle ?? <Icon name="image-outline" size={40} color={withAlpha(color, 0.9)} />}
+          {subtitle ? (
+            <Animated.View style={captionStyle}>{subtitle}</Animated.View>
+          ) : (
+            <Icon name="image-outline" size={40} color={withAlpha(color, 0.9)} />
+          )}
         </View>
       ) : (
         <>
-          <Animated.View style={[StyleSheet.absoluteFill, motion === 'still' ? null : animated]}>
-            <Image
-              key={scene.image_url}
-              source={{ uri: scene.image_url ?? undefined }}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              transition={theme.reducedMotion ? 0 : 250}
-              onError={() => {
-                if (scene.image_url) onError(scene.image_url);
-              }}
-              accessible={!!scene.image_alt}
-              accessibilityLabel={scene.image_alt ?? undefined}
-              accessibilityIgnoresInvertColors
-            />
-          </Animated.View>
+          {current.map((layer, i) => {
+            const isCurrent = i === current.length - 1;
+            if (!isCurrent && (reduced || isFailed(layer.scene))) return null;
+            return (
+              <PictureLayer
+                key={layer.run}
+                scene={layer.scene}
+                current={isCurrent}
+                // Only a scene that follows another one on screen fades in.
+                fadeIn={!reduced && current.length > 1 && isCurrent}
+                progress={progress}
+                width={width}
+                onError={fail}
+              />
+            );
+          })}
           {subtitle ? (
-            <View
+            <Animated.View
               pointerEvents="none"
               style={[
                 styles.subtitles,
                 { paddingHorizontal: sub.padX, paddingBottom: sub.padBottom },
+                captionStyle,
               ]}>
               {subtitle}
-            </View>
+            </Animated.View>
           ) : null}
         </>
       )}
     </View>
+  );
+}
+
+/**
+ * One scene's picture. While `current` it follows the player's `progress`; once the next scene
+ * is up it keeps the last value it saw (`local` only ever moves forward), so it stays still
+ * under the cross-fade instead of jumping back to its first frame.
+ */
+function PictureLayer({
+  scene,
+  current,
+  fadeIn,
+  progress,
+  width,
+  onError,
+}: {
+  scene: LessonScene;
+  current: boolean;
+  fadeIn: boolean;
+  progress: SharedValue<number>;
+  width: number;
+  onError: (url: string) => void;
+}) {
+  const theme = useTheme();
+  const motion = effectiveMotion(scene.motion, theme.reducedMotion);
+  const frames = motionFrames(motion);
+
+  const local = useSharedValue(0);
+  useAnimatedReaction(
+    () => progress.get(),
+    (value) => {
+      if (current && value >= local.get()) local.set(value);
+    },
+    [current],
+  );
+
+  // Decided on mount: a layer fades in once, when its scene starts.
+  const [fades] = useState(fadeIn);
+  const opacity = useSharedValue(fades ? 0 : 1);
+  useEffect(() => {
+    if (fades) opacity.set(withTiming(1, { duration: PICTURE_CROSSFADE_MS }));
+  }, [fades, opacity]);
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+
+  const animated = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, local.get()));
+    const scale = frames.from.scale + (frames.to.scale - frames.from.scale) * p;
+    const x = (frames.from.x + (frames.to.x - frames.from.x) * p) * width;
+    return { transform: [{ translateX: x }, { scale }] };
+  });
+
+  return (
+    <Animated.View
+      style={[StyleSheet.absoluteFill, fadeStyle]}
+      pointerEvents="none"
+      testID={current ? 'scene-picture-current' : 'scene-picture-previous'}>
+      <Animated.View style={[StyleSheet.absoluteFill, motion === 'still' ? null : animated]}>
+        <Image
+          source={{ uri: scene.image_url ?? undefined }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={theme.reducedMotion ? 0 : 250}
+          onError={() => {
+            if (scene.image_url) onError(scene.image_url);
+          }}
+          accessible={current && !!scene.image_alt}
+          accessibilityLabel={current ? (scene.image_alt ?? undefined) : undefined}
+          accessibilityIgnoresInvertColors
+        />
+      </Animated.View>
+    </Animated.View>
   );
 }
 

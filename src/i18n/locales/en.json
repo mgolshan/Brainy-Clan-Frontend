@@ -36,7 +36,7 @@
   },
   "tabs": {
     "home": "Home",
-    "learn": "Learn",
+    "learn": "Explore",
     "chat": "Chat",
     "family": "Family",
     "familyClassroom": "Class",
@@ -2435,7 +2435,7 @@
       "none": "No points this time",
       "watchAgain": "Watch again",
       "moreVideos": "More videos",
-      "back": "Back to Learn"
+      "back": "Back to Explore"
     },
     "today": {
       "title": "Today's video",

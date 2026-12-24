@@ -119,7 +119,7 @@ function StatusLines({
 }
 
 /**
- * Games side of the Learn tab: the category tree visible to the member (`GET /categories`).
+ * Games side of the Explore tab: the category tree visible to the member (`GET /categories`).
  * `header` (the "Games | Videos" switch) sits above everything else.
  */
 export function CategoriesScreen({ header }: { header?: ReactNode } = {}) {

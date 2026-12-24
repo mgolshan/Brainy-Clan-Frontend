@@ -144,7 +144,7 @@ Once the backend is running and seeded (see the backend README):
 - **Family round (pass the tablet)**: as Mom, Home → **Family round** → tap 2–6 players in turn
   order → **Start the round**. Adults (and children with a PIN when a non-parent starts) type their
   PIN once; Dad needs a PIN first. Screens without a backend: `http://localhost:8081/dev/round`.
-- **Watch & Learn (short videos)**: the **Learn** tab (route `play`) has a **Games | Videos**
+- **Watch & Learn (short videos)**: the **Explore** tab (fr **Explorer**; was Learn, renamed 2026-12-23) (route `play`) has a **Games | Videos**
   switch, remembered per member on the device. Videos lists the lesson categories ("2 of 5
   watched", locked ones show the same paid-plan note as locked game categories); a lesson plays
   full screen like a video (picture with a slow pan/zoom, narration, auto-advance, subtitles
@@ -808,7 +808,7 @@ app/                       Expo Router routes (thin: they render feature screens
   _layout.tsx              providers, fonts, auth-guard routing (Stack.Protected)
   (auth)/                  welcome, login, register, join, code (sign-in code entry)
   (onboarding)/            create-family
-  (tabs)/                  Home, Learn (route `play`: Games | Videos), Chat, Family, Profile
+  (tabs)/                  Home, Explore (route `play`: Games | Videos), Chat, Family, Profile
   play/[session].tsx       the play screen
   category/[id].tsx        category drill-down
   lessons/[id].tsx         a lesson category (Watch & Learn)

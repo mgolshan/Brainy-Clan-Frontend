@@ -6,6 +6,8 @@
  * steps the font down; at the smallest size it simply wraps onto more lines — it is never cut.
  */
 
+import { SUBTITLE_OUTLINE_PALETTE } from '@/ui/subtitleColors';
+
 export const SUBTITLE_MAX_LINES = 3;
 /** Share of the picture's height the subtitles may cover before the font steps down. */
 export const SUBTITLE_MAX_HEIGHT_SHARE = 0.42;
@@ -84,4 +86,16 @@ export function subtitleLayout(
     padBottom,
     lines,
   };
+}
+
+/**
+ * The subtitle outline colour of a lesson: picked from `SUBTITLE_OUTLINE_PALETTE` by the lesson
+ * id, so it looks random from lesson to lesson but never changes within one (no flicker between
+ * scenes). Stepping by 3 (coprime with the palette size) shuffles the order and still gives
+ * neighbouring ids different colours.
+ */
+export function subtitleOutlineFor(lessonId: number): string {
+  const n = SUBTITLE_OUTLINE_PALETTE.length;
+  const id = Number.isFinite(lessonId) ? Math.abs(Math.trunc(lessonId)) : 0;
+  return SUBTITLE_OUTLINE_PALETTE[(id * 3) % n];
 }
